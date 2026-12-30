@@ -1,0 +1,15 @@
+{
+  "api_key": "CHANGE_ME_AT_LEAST_16_CHARS",
+  "comfy_root": "C:\\AI\\CreativeModels\\ComfyUI",
+  "python_executable": "C:\\AI\\CreativeModels\\venv\\Scripts\\python.exe",
+  "idle_seconds": 600,
+  "conserve_memory": true,
+  "use_sage_attention": false,
+  "video_ports": [8188, 8189],
+  "model_id": "qwen-image-2.1-int8",
+  "quality_unet": "qwen_image_2.1_int8_convrot.safetensors",
+  "turbo_unet": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+  "clip_model": "qwen3vl_8b_int8_convrot.safetensors",
+  "vae_model": "qwen_image_2.1_vae_bf16.safetensors",
+  "control_patch": "qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors"
+}

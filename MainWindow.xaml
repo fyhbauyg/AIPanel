@@ -1,0 +1,1065 @@
+<Window x:Class="AIPanel.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:local="clr-namespace:AIPanel"
+        Title="AI 面板"
+        Icon="Assets/app.ico"
+        Width="1180" Height="860" MinWidth="1020" MinHeight="740"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{StaticResource AppBg}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Microsoft YaHei UI" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6"
+                            GlassFrameThickness="0" CornerRadius="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Border Background="{StaticResource AppBg}" BorderBrush="#FF323232" BorderThickness="1">
+        <Grid x:Name="RootGrid" TextElement.Foreground="{StaticResource TextPrimary}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="42" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Custom title bar -->
+            <Grid Grid.Row="0" Background="{StaticResource AppBg}">
+                <Border x:Name="TitleDragArea" Background="Transparent"
+                        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="14,0,0,0" IsHitTestVisible="False">
+                    <Border Width="26" Height="26" CornerRadius="6">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF4CC2FF" Offset="0" />
+                                <GradientStop Color="#FF0078D4" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="AI" Foreground="White" FontSize="11"
+                                   FontWeight="Bold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="AI 面板" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}" Margin="10,0,0,0"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                            VerticalAlignment="Top">
+                    <Button Style="{StaticResource TitleButtonStyle}" Click="MinButton_Click"
+                            ToolTip="最小化">
+                        <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button x:Name="MaxButton" Style="{StaticResource TitleButtonStyle}"
+                            Click="MaxButton_Click" ToolTip="最大化">
+                        <TextBlock x:Name="MaxGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button Style="{StaticResource CloseTitleButtonStyle}" Click="CloseButton_Click"
+                            ToolTip="关闭">
+                        <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Sidebar -->
+                <Border Grid.Column="0" Background="{StaticResource SidebarBg}"
+                        BorderBrush="#FF2F2F2F" BorderThickness="0,1,1,0">
+                    <Grid Margin="0,18,0,16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="导航" FontSize="11"
+                                   Foreground="{StaticResource Muted}" Margin="20,0,0,8"/>
+                        <StackPanel Grid.Row="1">
+                            <Button x:Name="NavInfo" Style="{StaticResource NavButtonStyle}" Tag="active"
+                                    Click="NavInfo_Click">信息</Button>
+                            <Button x:Name="NavSettings" Style="{StaticResource NavButtonStyle}"
+                                    Click="NavSettings_Click">设置</Button>
+                            <Button x:Name="NavGateway" Style="{StaticResource NavButtonStyle}"
+                                    Click="NavGateway_Click">图像网关</Button>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Margin="12,0,12,0">
+                            <Border Background="#FF232323" CornerRadius="8" Padding="12"
+                                    BorderBrush="#FF303030" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="服务状态" FontSize="11" Foreground="{StaticResource Muted}"
+                                               Margin="0,0,0,10"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Ellipse x:Name="SideModelDot" Width="8" Height="8"
+                                                 Fill="{StaticResource Muted}" Margin="0,0,8,0"
+                                                 VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SideModelText" Text="模型未运行" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondary}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="SideGwDot" Width="8" Height="8"
+                                                 Fill="{StaticResource Muted}" Margin="0,0,8,0"
+                                                 VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SideGwText" Text="网关未运行" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondary}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="关闭窗口会停止由面板启动的服务。"
+                                       FontSize="10" Foreground="{StaticResource Muted}"
+                                       TextWrapping="Wrap" Margin="2,10,2,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Information page -->
+                <Grid x:Name="InfoPage" Grid.Column="1" Margin="26,20,26,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock Text="运行信息" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="模型服务、Token 生成速度与资源占用的实时视图。"
+                                   Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="StartModelButton" Content="启动模型"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="StartModel_Click" MinWidth="120"/>
+                            <Button Content="停止模型" Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="10,0,0,0" Click="StopModel_Click"/>
+                            <Button x:Name="LogToggleButton" Content="显示日志"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Margin="6,0,0,0" Click="ToggleLog_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Ellipse x:Name="ModelStatusDot" Width="8" Height="8"
+                                     Fill="{StaticResource Muted}" Margin="0,0,7,0"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ModelStatusText" Text="未运行"
+                                       Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                        <StackPanel>
+                            <!-- KPI cards -->
+                            <UniformGrid Columns="4" Margin="0,0,0,14">
+                                <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="模型服务" Style="{StaticResource MetricLabelStyle}"/>
+                                        <TextBlock x:Name="InfoServiceStateText" Text="未运行"
+                                                   Style="{StaticResource MetricValueStyle}"/>
+                                        <TextBlock x:Name="InfoEndpointText" Text="127.0.0.1:18213 · Qwen3.5"
+                                                   Style="{StaticResource MetricSubStyle}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="生成速度" Style="{StaticResource MetricLabelStyle}"/>
+                                        <TextBlock x:Name="InfoDecodeSpeedText" Text="—"
+                                                   Style="{StaticResource MetricValueStyle}"/>
+                                        <TextBlock x:Name="InfoDecodePeakText" Text="峰值 —"
+                                                   Style="{StaticResource MetricSubStyle}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="请求状态" Style="{StaticResource MetricLabelStyle}"/>
+                                        <TextBlock x:Name="InfoRequestStateText" Text="—"
+                                                   Style="{StaticResource MetricValueStyle}"/>
+                                        <TextBlock x:Name="InfoRequestProgressText" Text="模型未启动"
+                                                   Style="{StaticResource MetricSubStyle}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="上下文" Style="{StaticResource MetricLabelStyle}"/>
+                                        <TextBlock x:Name="InfoContextText" Text="—"
+                                                   Style="{StaticResource MetricValueStyle}"/>
+                                        <TextBlock x:Name="InfoContextUsageText" Text="当前请求 —"
+                                                   Style="{StaticResource MetricSubStyle}"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <!-- Live charts -->
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="Token 生成速度" Style="{StaticResource SectionTitleStyle}"/>
+                                        <TextBlock Text="当前槽位实时输出速度，单位 tok/s"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                        <local:SpeedChart x:Name="DecodeSpeedChart" Height="190"
+                                                          Margin="0,10,0,0" AxisUnit="tok/s"
+                                                          EmptyText="等待生成任务…"/>
+                                        <TextBlock x:Name="DecodeChartInfoText" Text="最近 80 个采样点"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="Prompt 预填充速度" Style="{StaticResource SectionTitleStyle}"/>
+                                        <TextBlock Text="提示词处理速度，单位 tok/s"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                        <local:SpeedChart x:Name="PrefillSpeedChart" Height="190"
+                                                          Margin="0,10,0,0" AxisUnit="tok/s"
+                                                          EmptyText="等待预填充任务…"/>
+                                        <TextBlock x:Name="PrefillChartInfoText" Text="最近 80 个采样点"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Details and resources -->
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="模型与运行配置" Style="{StaticResource SectionTitleStyle}"/>
+                                        <StackPanel Margin="0,12,0,0">
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="模型别名" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoAliasText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="模型文件" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoModelFileText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="架构 / 层数" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoArchText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="原生上下文" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoNativeContextText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="视觉投影" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoVisionText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="KVMem" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoKvMemText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="双端口代理" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoProxyText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="并发槽位" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoParallelText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="槽位状态" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoSlotStateText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="请求进度" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoSlotProgressText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="运行时长" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoUptimeText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="资源占用" Style="{StaticResource SectionTitleStyle}"/>
+                                        <StackPanel Margin="0,12,0,0">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="GPU 显存" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoGpuMemText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <ProgressBar x:Name="GpuMemBar" Maximum="100" Margin="0,0,0,12"/>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="GPU 利用率" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoGpuUtilText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <ProgressBar x:Name="GpuUtilBar" Maximum="100" Margin="0,0,0,12"/>
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="GPU 温度" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoGpuTempText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="系统内存" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoSysMemText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <ProgressBar x:Name="SysMemBar" Maximum="100" Margin="0,0,0,12"/>
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="模型进程内存" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoModelMemText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="KVMem Host 缓存" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoHostCacheText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <ProgressBar x:Name="HostCacheBar" Maximum="100"/>
+                                            <TextBlock Text="Token 速度每 1.5 秒采样；GPU 与内存数据约每 3 秒刷新。"
+                                                       Style="{StaticResource HintTextStyle}" Margin="0,12,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Log panel -->
+                    <Border x:Name="LogPanel" Grid.Row="3" Visibility="Collapsed"
+                            Background="#FF171717" BorderBrush="{StaticResource BorderBrushDark}"
+                            BorderThickness="1" CornerRadius="8" Height="150" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="运行日志" FontSize="12" Foreground="{StaticResource TextSecondary}"
+                                       Margin="12,8,12,4"/>
+                            <TextBox x:Name="ModelLogBox" Grid.Row="1"
+                                     Style="{StaticResource ReadonlyTextBoxStyle}" Margin="6,0,6,6"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Settings page -->
+                <Grid x:Name="SettingsPage" Grid.Column="1" Margin="26,20,26,16"
+                      Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="设置" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="选择模型文件并调整参数；每个选项下方都标注了推荐值、范围和说明。"
+                                   Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                        <StackPanel>
+                            <!-- Model selection card -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="模型文件" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimary}"/>
+                                    <TextBlock Text="选择 GGUF 文件后会自动查找同目录 mmproj-*.gguf，并读取模型的原生上下文长度。"
+                                               Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="ModelPathBox" Grid.Column="0"
+                                                 Text="C:\AI\models\Qwen3.5-9B\Qwen3.5-9B-Q4_K_M.gguf"
+                                                 LostFocus="ModelPathBox_LostFocus"/>
+                                        <Button Grid.Column="1" Content="选择模型文件…"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Click="BrowseModel_Click" Margin="10,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock Text="推荐 C:\AI\models\Qwen3.5-9B\Qwen3.5-9B-Q4_K_M.gguf · 自动识别 mmproj 与上下文"
+                                               Style="{StaticResource FieldHintStyle}"/>
+                                    <TextBlock x:Name="ModelInfoText" Text="尚未识别模型"
+                                               Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"/>
+
+                                    <TextBlock Text="视觉投影（mmproj，可选）"
+                                               Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,5"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="MmprojPathBox" Grid.Column="0"
+                                                 Text="C:\AI\models\Qwen3.5-9B\mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf"/>
+                                        <Button Grid.Column="1" Content="选择…"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Click="BrowseMmproj_Click" Margin="10,0,0,0"/>
+                                        <Button Grid.Column="2" Content="清除"
+                                                Style="{StaticResource SubtleButtonStyle}"
+                                                Click="ClearMmproj_Click" Margin="6,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock Text="推荐同目录的 mmproj-*.gguf · 留空则禁用视觉"
+                                               Style="{StaticResource FieldHintStyle}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Parameters -->
+                            <TabControl x:Name="ParamTabs" SelectionChanged="ParamTabs_SelectionChanged">
+                                <TabItem Header="基础">
+                                    <UniformGrid Columns="2" Margin="0,14,0,0">
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="模型别名（API 模型名）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="AliasBox" Text="Qwen3.5"/>
+                                            <TextBlock Text="推荐 Qwen3.5 · 留空则由客户端自行指定" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="监听地址" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="HostBox" Text="127.0.0.1"/>
+                                            <TextBlock Text="推荐 127.0.0.1 · 仅本机；局域网共享用 0.0.0.0" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="端口" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="PortBox" Text="18213"/>
+                                            <TextBlock Text="推荐 18213 · 范围 1–65535 · 仅在单端口模式使用" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="API 密钥（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <PasswordBox x:Name="ApiKeyBox"/>
+                                            <TextBlock Text="推荐留空 · 可选；设置后请求需 Bearer 密钥" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="上下文长度 -c" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ContextBox" Text="262144"/>
+                                            <TextBlock Text="推荐 262144（模型原生） · 范围 1–1048576" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="GPU 层数 -ngl" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="NglBox" Text="99"/>
+                                            <TextBlock Text="推荐 99（全部进 GPU） · 范围 0–9999" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="最大输出 token -n" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="MaxTokensBox" Text="1024"/>
+                                            <TextBlock Text="推荐 1024 · 范围 1–1048576" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="Flash Attention" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="FaCombo"/>
+                                            <TextBlock Text="推荐 on · 可选 on / off / auto" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="批大小 -b" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="BatchBox" Text="512"/>
+                                            <TextBlock Text="推荐 512 · 范围 1–65536 · 建议与 -ub 相同" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="微批 -ub" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="UbatchBox" Text="512"/>
+                                            <TextBlock Text="推荐 512 · 范围 1–65536 · 不能大于 -b" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="并发槽位 -np（1–4）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ParallelBox" Text="1"/>
+                                            <TextBlock Text="推荐 1 · 范围 1–4 · 更多并发占用更多 KV 显存" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="KV 缓存精度" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="KvTypeCombo"/>
+                                            <TextBlock Text="推荐 q4_0 · 可选 f16 / f32 / q8_0 / q5_0 / q4_0" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="CPU 线程 -t（0=自动）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ThreadsBox" Text="0"/>
+                                            <TextBlock Text="推荐 0（自动） · 范围 0–1024" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </TabItem>
+
+                                <TabItem Header="KVMem">
+                                    <UniformGrid Columns="2" Margin="0,14,0,0">
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="启用 KVMem" Style="{StaticResource FieldLabelStyle}"/>
+                                            <CheckBox x:Name="KvMemCheck" IsChecked="True" Content="使用 KVMem 历史缓存"/>
+                                            <TextBlock Text="推荐开启 · 6GB 显存下可把逻辑上下文扩到 256K" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="块大小（token）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="BlockCombo"/>
+                                            <TextBlock Text="推荐 128 · 可选 32 / 64 / 128" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="工作集 B（token）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="BudgetBox" Text="8192"/>
+                                            <TextBlock Text="推荐 8192 · 范围 0–1048576 · 0 = 使用完整上下文" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="生成预留 R（token）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ReserveBox" Text="1024"/>
+                                            <TextBlock Text="推荐 1024 · 范围 0–1048576 · 为解码保留的 token" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="Host 缓存（MiB）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="HostMibBox" Text="4096"/>
+                                            <TextBlock Text="推荐 4096 MiB · 范围 0–1048576 · 0 = 不限制" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="Sink token（保留开头）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="SinkBox" Text="1024"/>
+                                            <TextBlock Text="推荐 1024 · 范围 0–1048576 · 0 = 一个块" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="Recent token（保留结尾）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="RecentBox" Text="1024"/>
+                                            <TextBlock Text="推荐 1024 · 范围 0–1048576 · 0 = 不固定保留" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="LRFU 历史加权" Style="{StaticResource FieldLabelStyle}"/>
+                                            <CheckBox x:Name="LrfuCheck" IsChecked="True" Content="启用 LRFU 检索加权"/>
+                                            <TextBlock Text="推荐开启 · 按衰减的检索历史排序" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="LRFU 衰减（0–1）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="LambdaBox" Text="0.5"/>
+                                            <TextBlock Text="推荐 0.5 · 范围 0–1" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="LRFU 命中比例（0–1）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="TopFracBox" Text="0.9"/>
+                                            <TextBlock Text="推荐 0.9 · 范围 0.0001–1" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="评分聚合" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="ScoreAggCombo"/>
+                                            <TextBlock Text="推荐 max · 可选 mean / max" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="检索方式" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="MethodCombo"/>
+                                            <TextBlock Text="推荐 retrieval · 可选 retrieval / recency" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="查询回退长度 -query-last" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="QueryLastBox" Text="64"/>
+                                            <TextBlock Text="推荐 64 · 范围 0–1048576" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="查询最大 token -query-max-tokens" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="QueryMaxBox" Text="512"/>
+                                            <TextBlock Text="推荐 512 · 范围 0–1048576" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="查询重放模式" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="ReplayCombo"/>
+                                            <TextBlock Text="推荐 auto · 可选 auto / legacy" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="查询策略" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="PolicyCombo"/>
+                                            <TextBlock Text="推荐 user · 可选 user / legacy" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="GPU 预算比例（0–1）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="GpuRatioBox" Text="0.50"/>
+                                            <TextBlock Text="推荐 0.50 · 范围 0–1" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="CPU 溢出缓存（GiB，0=关闭）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="CpuGbBox" Text="0"/>
+                                            <TextBlock Text="推荐 0（关闭） · 范围 0–1024 GiB" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="SSD 缓存目录（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="DiskPathBox"/>
+                                            <TextBlock Text="推荐留空 · 可选；启用 SSD 配额时必填" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="SSD 配额（MiB，0=关闭）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="DiskMibBox" Text="0"/>
+                                            <TextBlock Text="推荐 0（关闭） · 范围 0–1048576 MiB" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </TabItem>
+
+                                <TabItem Header="视觉与思考">
+                                    <UniformGrid Columns="2" Margin="0,14,0,0">
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="思考 / 不思考双端口" Style="{StaticResource FieldLabelStyle}"/>
+                                            <CheckBox x:Name="DualPortCheck" IsChecked="True"
+                                                      Content="启用双端口（8080 不思考 / 8081 思考）"/>
+                                            <TextBlock Text="推荐开启 · 同一模型实例；兼容 DSH Go 的双供应商" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="思考端口（直连 worker）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ThinkPortBox" Text="8081"/>
+                                            <TextBlock Text="推荐 8081 · 范围 1–65535 · 允许思考" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="不思考端口（本地代理）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="NoThinkPortBox" Text="8080"/>
+                                            <TextBlock Text="推荐 8080 · 范围 1–65535 · 强制 enable_thinking=false" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="mmproj 运行位置" Style="{StaticResource FieldLabelStyle}"/>
+                                            <CheckBox x:Name="MmprojCpuCheck" IsChecked="True" Content="放在 CPU（节省显存）"/>
+                                            <TextBlock Text="推荐开启 · 6GB 显存下视觉编码器放 CPU" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="最小图像 token（留空=默认）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ImageMinBox" Text="1024"/>
+                                            <TextBlock Text="推荐 1024 · 范围 1–1048576 · 留空=worker 默认" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="最大图像 token（留空=默认）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ImageMaxBox"/>
+                                            <TextBlock Text="推荐留空 · 范围 1–1048576 · 留空=worker 默认" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="思考预算（-1 不限，0 关闭，正数限制）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ReasoningBudgetBox" Text="0"/>
+                                            <TextBlock Text="单端口：推荐 0 · 范围 -1–1048576；双端口启用时固定 -1" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="思考预算提示语（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ReasoningMsgBox"/>
+                                            <TextBlock Text="推荐留空 · 可选；注入到强制结束思考前" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </TabItem>
+
+                                <TabItem Header="高级与命令">
+                                    <StackPanel Margin="0,14,0,0">
+                                        <TextBlock Text="额外参数（原样追加；可填写任意 worker 原生参数，空格分隔，引号保留空格）"
+                                                   Style="{StaticResource FieldLabelStyle}"/>
+                                        <TextBox x:Name="ExtraArgsBox" Style="{StaticResource MultilineTextBoxStyle}"
+                                                 Height="88"/>
+                                        <TextBlock Text="推荐留空 · 空格分隔；引号保留空格；可填写任意 worker 原生参数"
+                                                   Style="{StaticResource FieldHintStyle}"/>
+                                        <TextBlock Text="命令预览" Style="{StaticResource FieldLabelStyle}" Margin="0,16,0,6"/>
+                                        <TextBox x:Name="CommandPreviewBox" Style="{StaticResource ReadonlyTextBoxStyle}"
+                                                 Height="150"/>
+                                        <TextBlock Text="参数会在启动/关闭时自动保存到 C:\AI\ai_panel.settings.json，下次打开自动恢复。"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </TabItem>
+                            </TabControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid Grid.Row="2" Margin="0,14,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="保存" Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="SaveSettings_Click" MinWidth="120"/>
+                            <Button Content="恢复默认" Style="{StaticResource SubtleButtonStyle}"
+                                    Margin="10,0,0,0" Click="ResetModel_Click"/>
+                            <Button Content="运行信息 / 日志" Style="{StaticResource SubtleButtonStyle}"
+                                    Margin="6,0,0,0" Click="OpenLog_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SettingsSavedText" Text="保存后到信息页启动模型"
+                                   Style="{StaticResource HintTextStyle}" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                </Grid>
+
+                <!-- Gateway page -->
+                <Grid x:Name="GatewayPage" Grid.Column="1" Margin="26,20,26,16"
+                      Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock Text="图像网关" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="Qwen Image 2.1 本地生图：查看服务信息、模型配置与运行设置。"
+                                   Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                    </StackPanel>
+
+                    <TabControl Grid.Row="1" x:Name="GatewayTabs">
+                        <TabItem Header="信息">
+                            <Grid Margin="0,14,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,14">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="启动图像网关" Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="StartGateway_Click" MinWidth="132"/>
+                                        <Button Content="停止图像网关" Style="{StaticResource SecondaryButtonStyle}"
+                                                Margin="10,0,0,0" Click="StopGateway_Click"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                        <Ellipse x:Name="GwStatusDot" Width="8" Height="8"
+                                                 Fill="{StaticResource Muted}" Margin="0,0,7,0"
+                                                 VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="GwStatusText" Text="未运行"
+                                                   Foreground="{StaticResource Muted}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                                    <StackPanel>
+                                        <UniformGrid Columns="4" Margin="0,0,0,14">
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="网关状态" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="GwServiceStateText" Text="未运行"
+                                                               Style="{StaticResource MetricValueStyle}"/>
+                                                    <TextBlock x:Name="GwEndpointText" Text="127.0.0.1:19488 · ComfyUI 19489"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="模型" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="GwModelInfoText" Text="—"
+                                                               Style="{StaticResource MetricValueStyle}" FontSize="14"
+                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="GwModelSubText" Text="quality / turbo 预设"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="ComfyUI" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="GwLoadedText" Text="—"
+                                                               Style="{StaticResource MetricValueStyle}"/>
+                                                    <TextBlock x:Name="GwIdleInfoText" Text="空闲释放 —"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}">
+                                                <StackPanel>
+                                                    <TextBlock Text="任务" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="GwBusyText" Text="—"
+                                                               Style="{StaticResource MetricValueStyle}"/>
+                                                    <TextBlock x:Name="GwBusySubText" Text="队列状态"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
+
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.15*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                                <StackPanel>
+                                                    <TextBlock Text="模型与服务配置" Style="{StaticResource SectionTitleStyle}"/>
+                                                    <StackPanel Margin="0,12,0,0">
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="模型 ID" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwModelIdInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="质量 UNet" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwQualityInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="Turbo UNet" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwTurboInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="CLIP / VAE" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwClipVaeInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="Control 补丁" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwControlInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="推理配置" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwInferenceInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="API Key" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwApiKeyInfoText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="104" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="最近任务" Style="{StaticResource InfoLabelStyle}"/>
+                                                            <TextBlock x:Name="GwLatestJobText" Grid.Column="1" Text="—"
+                                                                       Style="{StaticResource InfoValueStyle}"/>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="16">
+                                                <StackPanel>
+                                                    <TextBlock Text="能力与资源" Style="{StaticResource SectionTitleStyle}"/>
+                                                    <TextBlock Text="网关支持的能力" Style="{StaticResource InfoLabelStyle}" Margin="0,12,0,4"/>
+                                                    <TextBlock x:Name="GwCapabilitiesText" Text="—"
+                                                               Style="{StaticResource InfoValueStyle}"/>
+                                                    <TextBlock Text="GPU" Style="{StaticResource InfoLabelStyle}" Margin="0,14,0,4"/>
+                                                    <TextBlock x:Name="GwGpuText" Text="—"
+                                                               Style="{StaticResource InfoValueStyle}"/>
+                                                    <TextBlock Text="说明" Style="{StaticResource InfoLabelStyle}" Margin="0,14,0,4"/>
+                                                    <TextBlock Text="图像模型仅支持与 Qwen Image 2.1 节点工作流兼容的权重；修改模型或运行时配置后需重启图像网关。"
+                                                               Style="{StaticResource HintTextStyle}" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource CardBorderStyle}">
+                                            <StackPanel>
+                                                <TextBlock Text="网关日志" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
+                                                <TextBox x:Name="GatewayLogBox" Style="{StaticResource ReadonlyTextBoxStyle}"
+                                                         Height="220"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </TabItem>
+
+                        <TabItem Header="设置">
+                            <Grid Margin="0,14,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                                    <StackPanel>
+                                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="网关与运行时" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBlock Text="这些设置写入 C:\AI\CreativeModels\gateway-config.json，保存后需重启图像网关生效。"
+                                                           Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                                <UniformGrid Columns="2" Margin="0,14,0,0">
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="API Key" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <PasswordBox x:Name="GwApiKeyBox"/>
+                                                        <TextBlock Text="推荐保留当前值 · 至少 16 位 · 客户端需 Bearer" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="空闲释放时间（秒）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwIdleBox" Text="600"/>
+                                                        <TextBlock Text="推荐 600 · 范围 6–86400" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="ComfyUI 根目录" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwComfyRootBox" Text="C:\AI\CreativeModels\ComfyUI"/>
+                                                        <TextBlock Text="推荐 C:\AI\CreativeModels\ComfyUI · 绝对路径" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="ComfyUI Python" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwPythonBox" Text="C:\AI\CreativeModels\venv\Scripts\python.exe"/>
+                                                        <TextBlock Text="推荐 C:\AI\CreativeModels\venv\Scripts\python.exe" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="视频服务端口（逗号分隔）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwVideoPortsBox" Text="8188,8189"/>
+                                                        <TextBlock Text="推荐 8188,8189 · 端口范围 1–65535" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="显存策略" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <CheckBox x:Name="GwConserveCheck" IsChecked="True" Content="conserve_memory"/>
+                                                        <TextBlock Text="推荐开启 · 6GB 显存下减少 pinned memory 与缓存" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="推理后端" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <CheckBox x:Name="GwSageCheck" Content="use_sage_attention"/>
+                                                        <TextBlock Text="推荐关闭 · 显卡支持时可尝试开启" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Style="{StaticResource CardBorderStyle}">
+                                            <StackPanel>
+                                                <TextBlock Text="模型与权重" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBlock Text="仅兼容 Qwen Image 2.1 工作流；文件名对应 ComfyUI\models 下的权重文件。"
+                                                           Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                                <UniformGrid Columns="2" Margin="0,14,0,0">
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="模型 ID（客户端模型名）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwModelIdBox" Text="qwen-image-2.1-int8"/>
+                                                        <TextBlock Text="推荐 qwen-image-2.1-int8" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="质量模式 UNet" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwQualityUnetBox" Text="qwen_image_2.1_int8_convrot.safetensors"/>
+                                                        <TextBlock Text="推荐 qwen_image_2.1_int8_convrot.safetensors" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="Turbo 模式 UNet" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwTurboUnetBox" Text="qwen_image_2.1_turbo_int8_convrot.safetensors"/>
+                                                        <TextBlock Text="推荐 qwen_image_2.1_turbo_int8_convrot.safetensors" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="CLIP 模型" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwClipModelBox" Text="qwen3vl_8b_int8_convrot.safetensors"/>
+                                                        <TextBlock Text="推荐 qwen3vl_8b_int8_convrot.safetensors" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="VAE 模型" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwVaeModelBox" Text="qwen_image_2.1_vae_bf16.safetensors"/>
+                                                        <TextBlock Text="推荐 qwen_image_2.1_vae_bf16.safetensors" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="ControlNet 补丁" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwControlPatchBox" Text="qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors"/>
+                                                        <TextBlock Text="推荐 qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                                <TextBlock Text="注意：模型文件名必须在 ComfyUI 的模型目录中真实存在；非 Qwen Image 2.1 兼容权重无法用此工作流运行。"
+                                                           Style="{StaticResource FieldHintStyle}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <Grid Grid.Row="1" Margin="0,14,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="保存网关设置" Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="SaveGatewaySettings_Click" MinWidth="140"/>
+                                        <Button Content="运行信息" Style="{StaticResource SubtleButtonStyle}"
+                                                Margin="10,0,0,0" Click="OpenGatewayInfo_Click"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="GwSettingsSavedText" Text="保存后需重启图像网关"
+                                               Style="{StaticResource HintTextStyle}" HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
