@@ -6,6 +6,8 @@
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
+直接下载：[最新 Release](https://github.com/fyhbauyg/AIPanel/releases/latest)
+
 ## 界面预览
 
 信息页：服务状态、Token 生成速度曲线、Prompt 预填充速度曲线、GPU/内存、KVMem 缓存。
