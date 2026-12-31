@@ -541,8 +541,22 @@
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="API 密钥（可选）" Style="{StaticResource FieldLabelStyle}"/>
-                                            <PasswordBox x:Name="ApiKeyBox"/>
-                                            <TextBlock Text="推荐留空 · 可选；设置后请求需 Bearer 密钥" Style="{StaticResource FieldHintStyle}"/>
+                                            <Grid>
+                                                <PasswordBox x:Name="ApiKeyBox"/>
+                                                <TextBox x:Name="ApiKeyVisibleBox" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <Button Content="随机新密钥" Style="{StaticResource MiniButtonStyle}"
+                                                        Click="GenerateModelApiKey_Click"/>
+                                                <Button x:Name="ApiKeyRevealButton" Content="显示"
+                                                        Style="{StaticResource MiniButtonStyle}" Margin="6,0,0,0"
+                                                        Click="ToggleModelApiKey_Click"/>
+                                                <Button Content="复制" Style="{StaticResource MiniButtonStyle}"
+                                                        Margin="6,0,0,0" Click="CopyModelApiKey_Click"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="ModelApiKeyStatusText"
+                                                       Text="可选 · 留空不启用鉴权 · 随机密钥为 32 位"
+                                                       Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="上下文长度 -c" Style="{StaticResource FieldLabelStyle}"/>
@@ -647,7 +661,7 @@
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="Host 缓存（MiB）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="HostMibBox" Text="4096"/>
-                                            <TextBlock Text="推荐 4096 MiB · 范围 0–1048576 · 0 = 不限制" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock Text="推荐 4096 MiB · 范围 0–1048576 · 0/留空不限制；启用 SSD 时 0 自动按 4096" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="Sink token（保留开头）" Style="{StaticResource FieldLabelStyle}"/>
@@ -1012,8 +1026,22 @@
                                                 <UniformGrid Columns="2" Margin="0,14,0,0">
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="API Key" Style="{StaticResource FieldLabelStyle}"/>
-                                                        <PasswordBox x:Name="GwApiKeyBox"/>
-                                                        <TextBlock Text="推荐保留当前值 · 至少 16 位 · 客户端需 Bearer" Style="{StaticResource FieldHintStyle}"/>
+                                                        <Grid>
+                                                            <PasswordBox x:Name="GwApiKeyBox"/>
+                                                            <TextBox x:Name="GwApiKeyVisibleBox" Visibility="Collapsed"/>
+                                                        </Grid>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                            <Button Content="随机新密钥" Style="{StaticResource MiniButtonStyle}"
+                                                                    Click="GenerateGatewayApiKey_Click"/>
+                                                            <Button x:Name="GwApiKeyRevealButton" Content="显示"
+                                                                    Style="{StaticResource MiniButtonStyle}" Margin="6,0,0,0"
+                                                                    Click="ToggleGatewayApiKey_Click"/>
+                                                            <Button Content="复制" Style="{StaticResource MiniButtonStyle}"
+                                                                    Margin="6,0,0,0" Click="CopyGatewayApiKey_Click"/>
+                                                        </StackPanel>
+                                                        <TextBlock x:Name="GwApiKeyStatusText"
+                                                                   Text="至少 16 位 · 客户端需 Bearer · 随机密钥为 32 位"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="空闲释放时间（秒）" Style="{StaticResource FieldLabelStyle}"/>

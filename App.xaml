@@ -452,6 +452,13 @@
             </Setter>
         </Style>
 
+        <Style x:Key="MiniButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+
         <!-- Titlebar buttons -->
         <Style x:Key="TitleButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="46" />

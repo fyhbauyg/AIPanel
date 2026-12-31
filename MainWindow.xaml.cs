@@ -10,6 +10,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -473,6 +474,7 @@ public partial class MainWindow : Window
         }
 
         string model = ModelPathBox.Text.Trim();
+        model = CleanPathValue(model);
         if (model.Length == 0)
         {
             _buildError = "请选择模型文件";
@@ -518,7 +520,7 @@ public partial class MainWindow : Window
         args.Add("--port");
         args.Add(port.ToString(CultureInfo.InvariantCulture));
 
-        string apiKey = ApiKeyBox.Password;
+        string apiKey = GetModelApiKey();
         if (apiKey.Length > 0)
         {
             args.Add("--api-key");
@@ -595,6 +597,16 @@ public partial class MainWindow : Window
         {
             args.Add("--kvmem");
 
+            string diskPath = CleanPathValue(DiskPathBox.Text);
+            if (!ReqIntBox(DiskMibBox, "SSD 配额", 0, 1048576, out int diskMib))
+                return args;
+            if (diskMib > 0 && diskPath.Length == 0)
+            {
+                _buildError = "设置 SSD 配额时需要填写 SSD 缓存目录";
+                return args;
+            }
+            bool diskEnabled = diskPath.Length > 0 && diskMib > 0;
+
             if (!ReqIntText(BlockCombo.SelectedItem as string ?? "128", "KVMem 块大小", 1, 1048576, out int block))
                 return args;
             args.Add("--kvmem-block-tokens");
@@ -612,8 +624,13 @@ public partial class MainWindow : Window
 
             if (!ReqIntBox(HostMibBox, "KVMem Host 缓存", 0, 1048576, out int hostMib))
                 return args;
-            args.Add("--kvmem-host-mib");
-            args.Add(hostMib.ToString(CultureInfo.InvariantCulture));
+            if (diskEnabled && hostMib <= 0)
+                hostMib = 4096;
+            if (hostMib > 0)
+            {
+                args.Add("--kvmem-host-mib");
+                args.Add(hostMib.ToString(CultureInfo.InvariantCulture));
+            }
 
             if (!ReqIntBox(SinkBox, "KVMem Sink", 0, 1048576, out int sink))
                 return args;
@@ -670,15 +687,7 @@ public partial class MainWindow : Window
             args.Add("--kvmem-cpu-gb");
             args.Add(cpuGb.ToString("0.###", CultureInfo.InvariantCulture));
 
-            string diskPath = DiskPathBox.Text.Trim();
-            if (!ReqIntBox(DiskMibBox, "SSD 配额", 0, 1048576, out int diskMib))
-                return args;
-            if (diskMib > 0 && diskPath.Length == 0)
-            {
-                _buildError = "设置 SSD 配额时需要填写 SSD 缓存目录";
-                return args;
-            }
-            if (diskPath.Length > 0)
+            if (diskEnabled)
             {
                 args.Add("--kvmem-disk-path");
                 args.Add(diskPath);
@@ -691,7 +700,7 @@ public partial class MainWindow : Window
             args.Add("--no-kvmem");
         }
 
-        string mmproj = MmprojPathBox.Text.Trim();
+        string mmproj = CleanPathValue(MmprojPathBox.Text);
         if (mmproj.Length > 0)
         {
             args.Add("--mmproj");
@@ -801,6 +810,9 @@ public partial class MainWindow : Window
         return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
     }
 
+    private static string CleanPathValue(string? value)
+        => (value ?? "").Trim().Trim('"');
+
     private void UpdateCommandPreview()
     {
         if (!_loaded)
@@ -844,7 +856,7 @@ public partial class MainWindow : Window
             BatchBox, UbatchBox, ParallelBox, ThreadsBox, ThreadsBatchBox, ThreadsHttpBox, BudgetBox, ReserveBox, HostMibBox, SinkBox,
             RecentBox, LambdaBox, TopFracBox, QueryLastBox, QueryMaxBox, GpuRatioBox, CpuGbBox,
             DiskPathBox, DiskMibBox, ImageMinBox, ImageMaxBox, ReasoningBudgetBox, ReasoningMsgBox,
-            ExtraArgsBox
+            ExtraArgsBox, ApiKeyVisibleBox
         })
         {
             box.TextChanged += (_, _) => UpdateCommandPreview();
@@ -890,6 +902,112 @@ public partial class MainWindow : Window
         UpdateCommandPreview();
     }
 
+    // ---------- API key tools ----------
+
+    private static string GenerateRandomApiKey()
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+        Span<byte> bytes = stackalloc byte[32];
+        RandomNumberGenerator.Fill(bytes);
+        var chars = new char[bytes.Length];
+        for (int i = 0; i < bytes.Length; i++)
+            chars[i] = alphabet[bytes[i] % alphabet.Length];
+        return new string(chars);
+    }
+
+    private string GetModelApiKey()
+        => ApiKeyVisibleBox.Visibility == Visibility.Visible ? ApiKeyVisibleBox.Text : ApiKeyBox.Password;
+
+    private void SetModelApiKey(string value)
+    {
+        ApiKeyBox.Password = value;
+        ApiKeyVisibleBox.Text = value;
+    }
+
+    private string GetGatewayApiKey()
+        => GwApiKeyVisibleBox.Visibility == Visibility.Visible ? GwApiKeyVisibleBox.Text : GwApiKeyBox.Password;
+
+    private void SetGatewayApiKey(string value)
+    {
+        GwApiKeyBox.Password = value;
+        GwApiKeyVisibleBox.Text = value;
+    }
+
+    private static void CopyApiKey(string key, TextBlock status, string successMessage)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            status.Text = "当前没有 API Key";
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(key);
+            status.Text = successMessage;
+        }
+        catch (Exception ex)
+        {
+            status.Text = "复制失败：" + ex.Message;
+        }
+    }
+
+    private void GenerateModelApiKey_Click(object sender, RoutedEventArgs e)
+    {
+        SetModelApiKey(GenerateRandomApiKey());
+        ModelApiKeyStatusText.Text = "已生成 32 位新密钥 · 可复制或保存";
+        UpdateCommandPreview();
+    }
+
+    private void ToggleModelApiKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (ApiKeyVisibleBox.Visibility == Visibility.Visible)
+        {
+            ApiKeyBox.Password = ApiKeyVisibleBox.Text;
+            ApiKeyVisibleBox.Visibility = Visibility.Collapsed;
+            ApiKeyBox.Visibility = Visibility.Visible;
+            ApiKeyRevealButton.Content = "显示";
+        }
+        else
+        {
+            ApiKeyVisibleBox.Text = ApiKeyBox.Password;
+            ApiKeyVisibleBox.Visibility = Visibility.Visible;
+            ApiKeyBox.Visibility = Visibility.Collapsed;
+            ApiKeyRevealButton.Content = "隐藏";
+        }
+    }
+
+    private void CopyModelApiKey_Click(object sender, RoutedEventArgs e)
+        => CopyApiKey(GetModelApiKey(), ModelApiKeyStatusText, "模型 API Key 已复制到剪贴板");
+
+    private void GenerateGatewayApiKey_Click(object sender, RoutedEventArgs e)
+    {
+        SetGatewayApiKey(GenerateRandomApiKey());
+        GwApiKeyStatusText.Text = "已生成 32 位新密钥 · 保存并重启图像网关后生效";
+        UpdateGatewayConfigInfo();
+    }
+
+    private void ToggleGatewayApiKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (GwApiKeyVisibleBox.Visibility == Visibility.Visible)
+        {
+            GwApiKeyBox.Password = GwApiKeyVisibleBox.Text;
+            GwApiKeyVisibleBox.Visibility = Visibility.Collapsed;
+            GwApiKeyBox.Visibility = Visibility.Visible;
+            GwApiKeyRevealButton.Content = "显示";
+        }
+        else
+        {
+            GwApiKeyVisibleBox.Text = GwApiKeyBox.Password;
+            GwApiKeyVisibleBox.Visibility = Visibility.Visible;
+            GwApiKeyBox.Visibility = Visibility.Collapsed;
+            GwApiKeyRevealButton.Content = "隐藏";
+        }
+        UpdateGatewayConfigInfo();
+    }
+
+    private void CopyGatewayApiKey_Click(object sender, RoutedEventArgs e)
+        => CopyApiKey(GetGatewayApiKey(), GwApiKeyStatusText, "图像网关 API Key 已复制到剪贴板");
+
     // ---------- Defaults and reset ----------
 
     private void ResetModel_Click(object sender, RoutedEventArgs e)
@@ -901,7 +1019,8 @@ public partial class MainWindow : Window
         DualPortCheck.IsChecked = true;
         ThinkPortBox.Text = "8081";
         NoThinkPortBox.Text = "8080";
-        ApiKeyBox.Password = "";
+        SetModelApiKey("");
+        ModelApiKeyStatusText.Text = "已清空模型 API Key";
         ContextBox.Text = "262144";
         NglBox.Text = "99";
         MaxTokensBox.Text = "1024";
@@ -1389,7 +1508,7 @@ public partial class MainWindow : Window
                 obj = JsonNode.Parse(File.ReadAllText(GatewayConfigPath, Encoding.UTF8)) as JsonObject;
             obj ??= new JsonObject();
 
-            GwApiKeyBox.Password = GetNodeString(obj, "api_key") ?? "";
+            SetGatewayApiKey(GetNodeString(obj, "api_key") ?? "");
             GwIdleBox.Text = GetNodeInt(obj, "idle_seconds", 600).ToString(CultureInfo.InvariantCulture);
             GwConserveCheck.IsChecked = GetNodeBool(obj, "conserve_memory", true);
             GwSageCheck.IsChecked = GetNodeBool(obj, "use_sage_attention", false);
@@ -1420,7 +1539,7 @@ public partial class MainWindow : Window
         GwControlInfoText.Text = ValueOrDash(GwControlPatchBox.Text);
         GwInferenceInfoText.Text =
             $"空闲 {GwIdleBox.Text.Trim()}s · conserve {(GwConserveCheck.IsChecked == true ? "开" : "关")} · sage {(GwSageCheck.IsChecked == true ? "开" : "关")} · 视频端口 {ValueOrDash(GwVideoPortsBox.Text)}";
-        GwApiKeyInfoText.Text = GwApiKeyBox.Password.Length >= 16 ? "已配置（隐藏）" : "未配置或不足 16 位";
+        GwApiKeyInfoText.Text = GetGatewayApiKey().Length >= 16 ? "已配置（隐藏）" : "未配置或不足 16 位";
         GwModelInfoText.Text = ValueOrDash(GwModelIdBox.Text);
         GwModelSubText.Text = "quality / turbo 预设";
     }
@@ -1491,7 +1610,7 @@ public partial class MainWindow : Window
         bool gwRunning = await PortOpenAsync(GatewayPort, 150);
         string apiKey = ReadGatewayApiKey();
         if (apiKey.Length < 16)
-            apiKey = GwApiKeyBox.Password;
+            apiKey = GetGatewayApiKey();
 
         string? healthJson = null;
         string? modelsJson = null;
@@ -1669,7 +1788,7 @@ public partial class MainWindow : Window
         idleSeconds = 0;
         videoPorts = new List<int>();
         error = null;
-        if (GwApiKeyBox.Password.Length < 16)
+        if (GetGatewayApiKey().Length < 16)
         {
             error = "API Key 至少 16 位";
             return false;
@@ -1740,7 +1859,7 @@ public partial class MainWindow : Window
                 obj = JsonNode.Parse(File.ReadAllText(GatewayConfigPath, Encoding.UTF8)) as JsonObject;
             obj ??= new JsonObject();
 
-            obj["api_key"] = GwApiKeyBox.Password;
+            obj["api_key"] = GetGatewayApiKey();
             obj["idle_seconds"] = idleSeconds;
             obj["conserve_memory"] = GwConserveCheck.IsChecked == true;
             obj["use_sage_attention"] = GwSageCheck.IsChecked == true;
@@ -2569,7 +2688,7 @@ public partial class MainWindow : Window
             if (settings.DualPortEnabled.HasValue)
                 DualPortCheck.IsChecked = settings.DualPortEnabled.Value;
             if (settings.ApiKey != null)
-                ApiKeyBox.Password = settings.ApiKey;
+                SetModelApiKey(settings.ApiKey);
             SetText(ContextBox, settings.Context);
             SetText(NglBox, settings.Ngl);
             SetText(MaxTokensBox, settings.MaxTokens);
@@ -2627,15 +2746,15 @@ public partial class MainWindow : Window
         {
             var settings = new PanelSettings
             {
-                ModelPath = ModelPathBox.Text.Trim(),
-                MmprojPath = MmprojPathBox.Text.Trim(),
+                ModelPath = CleanPathValue(ModelPathBox.Text),
+                MmprojPath = CleanPathValue(MmprojPathBox.Text),
                 Alias = AliasBox.Text.Trim(),
                 Host = HostBox.Text.Trim(),
                 Port = PortBox.Text.Trim(),
                 DualPortEnabled = DualPortCheck.IsChecked == true,
                 ThinkPort = ThinkPortBox.Text.Trim(),
                 NoThinkPort = NoThinkPortBox.Text.Trim(),
-                ApiKey = ApiKeyBox.Password,
+                ApiKey = GetModelApiKey(),
                 Context = ContextBox.Text.Trim(),
                 Ngl = NglBox.Text.Trim(),
                 MaxTokens = MaxTokensBox.Text.Trim(),
@@ -2667,7 +2786,7 @@ public partial class MainWindow : Window
                 Policy = PolicyCombo.SelectedItem as string,
                 GpuRatio = GpuRatioBox.Text.Trim(),
                 CpuGb = CpuGbBox.Text.Trim(),
-                DiskPath = DiskPathBox.Text.Trim(),
+                DiskPath = CleanPathValue(DiskPathBox.Text),
                 DiskMib = DiskMibBox.Text.Trim(),
                 MmprojCpu = MmprojCpuCheck.IsChecked == true,
                 ImageMin = ImageMinBox.Text.Trim(),
