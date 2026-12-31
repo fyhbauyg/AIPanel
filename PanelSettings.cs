@@ -50,4 +50,7 @@ public sealed class PanelSettings
     public string? ReasoningBudget { get; set; }
     public string? ReasoningMsg { get; set; }
     public string? ExtraArgs { get; set; }
+    public bool? AutoStartEnabled { get; set; }
+    public bool? AutoStartLanguageModel { get; set; }
+    public bool? AutoStartImageModel { get; set; }
 }

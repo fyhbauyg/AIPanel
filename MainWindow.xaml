@@ -58,7 +58,7 @@
                         <TextBlock x:Name="MaxGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
                     </Button>
                     <Button Style="{StaticResource CloseTitleButtonStyle}" Click="CloseButton_Click"
-                            ToolTip="关闭">
+                            ToolTip="隐藏到托盘">
                         <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
                     </Button>
                 </StackPanel>
@@ -112,7 +112,7 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="关闭窗口会停止由面板启动的服务。"
+                            <TextBlock Text="关闭窗口会隐藏到托盘；右键托盘图标可退出并停止服务。"
                                        FontSize="10" Foreground="{StaticResource Muted}"
                                        TextWrapping="Wrap" Margin="2,10,2,0"/>
                         </StackPanel>
@@ -795,6 +795,37 @@
                                                  Height="150"/>
                                         <TextBlock Text="参数会在启动/关闭时自动保存到 C:\AI\ai_panel.settings.json，下次打开自动恢复。"
                                                    Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </TabItem>
+
+                                <TabItem Header="启动与托盘">
+                                    <StackPanel Margin="0,14,0,0">
+                                        <UniformGrid Columns="2">
+                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                <TextBlock Text="开机自启" Style="{StaticResource FieldLabelStyle}"/>
+                                                <CheckBox x:Name="AutoStartCheck" Content="随 Windows 启动 AI 面板"/>
+                                                <TextBlock Text="开启后写入当前用户启动项；登录时默认隐藏到托盘" Style="{StaticResource FieldHintStyle}"/>
+                                            </StackPanel>
+                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                <TextBlock Text="自动启动语言模型" Style="{StaticResource FieldLabelStyle}"/>
+                                                <CheckBox x:Name="AutoModelCheck" Content="开机自启时启动语言模型"/>
+                                                <TextBlock Text="仅在开机自启开启时生效；关闭开机自启时忽略" Style="{StaticResource FieldHintStyle}"/>
+                                            </StackPanel>
+                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                <TextBlock Text="自动启动图像模型" Style="{StaticResource FieldLabelStyle}"/>
+                                                <CheckBox x:Name="AutoGatewayCheck" Content="开机自启时启动图像网关"/>
+                                                <TextBlock Text="仅在开机自启开启时生效；ComfyUI 仍按任务按需加载" Style="{StaticResource FieldHintStyle}"/>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <TextBlock x:Name="AutoStartStatusText" Text="未开启开机自启"
+                                                   Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                        <Border Style="{StaticResource CardBorderStyle}" Padding="14" Margin="0,14,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="托盘模式" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBlock Text="关闭主窗口时面板隐藏到系统托盘；右键托盘图标可选择显示面板、启动/停止服务或退出。开机自启时面板会直接在托盘中启动。"
+                                                           Style="{StaticResource HintTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </TabItem>
                             </TabControl>

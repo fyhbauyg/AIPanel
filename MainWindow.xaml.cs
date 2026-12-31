@@ -24,6 +24,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Ellipse = System.Windows.Shapes.Ellipse;
+using WinForms = System.Windows.Forms;
+using Drawing = System.Drawing;
 
 namespace AIPanel;
 
@@ -41,6 +43,8 @@ public partial class MainWindow : Window
     private const int GatewayPort = 19488;
     private const int ComfyPort = 19489;
     private const int ChartPoints = 80;
+    private const string AutoStartRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string AutoStartValueName = "AIPanel";
 
     private static readonly HttpClient Http = new(new SocketsHttpHandler { UseProxy = false })
     {
@@ -75,6 +79,18 @@ public partial class MainWindow : Window
     private DateTime? _modelStartedAt;
     private DateTime _lastGpuSampleUtc = DateTime.MinValue;
     private GpuMetrics? _lastGpuMetrics;
+    private WinForms.NotifyIcon? _trayIcon;
+    private WinForms.ContextMenuStrip? _trayMenu;
+    private WinForms.ToolStripMenuItem? _trayShowItem;
+    private WinForms.ToolStripMenuItem? _trayStartModelItem;
+    private WinForms.ToolStripMenuItem? _trayStopModelItem;
+    private WinForms.ToolStripMenuItem? _trayStartGatewayItem;
+    private WinForms.ToolStripMenuItem? _trayStopGatewayItem;
+    private WinForms.ToolStripMenuItem? _trayExitItem;
+    private bool _startupMode;
+    private bool _exitRequested;
+    private bool _trayHintShown;
+    private bool _suppressAutoStartEvents;
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -115,8 +131,9 @@ public partial class MainWindow : Window
         Gateway
     }
 
-    public MainWindow()
+    public MainWindow(bool startupMode = false)
     {
+        _startupMode = startupMode;
         InitializeComponent();
         InitCombos();
         LoadConfig();
@@ -166,12 +183,23 @@ public partial class MainWindow : Window
         _detectedModelPath = ModelPathBox.Text.Trim();
         UpdateModelInfoText();
         UpdateCommandPreview();
-        HookEvents();
+        ApplyAutoStartStateFromRegistry();
         UpdateDualPortUi();
         UpdateCpuOnlyUi();
+        InitializeTrayIcon();
+        HookEvents();
+        if (_startupMode)
+            HideToTray();
         await UpdateStatusAsync();
         await UpdateInfoAsync();
         await UpdateGatewayInfoAsync();
+        if (_startupMode && AutoStartCheck.IsChecked == true)
+        {
+            if (AutoModelCheck.IsChecked == true)
+                await StartModelAsync();
+            if (AutoGatewayCheck.IsChecked == true)
+                await StartGatewayAsync();
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -873,6 +901,13 @@ public partial class MainWindow : Window
 
         CpuOnlyCheck.Checked += (_, _) => UpdateCpuOnlyUi();
         CpuOnlyCheck.Unchecked += (_, _) => UpdateCpuOnlyUi();
+
+        AutoStartCheck.Checked += (_, _) => AutoStartCheck_Changed();
+        AutoStartCheck.Unchecked += (_, _) => AutoStartCheck_Changed();
+        AutoModelCheck.Checked += (_, _) => AutoStartSubOption_Changed();
+        AutoModelCheck.Unchecked += (_, _) => AutoStartSubOption_Changed();
+        AutoGatewayCheck.Checked += (_, _) => AutoStartSubOption_Changed();
+        AutoGatewayCheck.Unchecked += (_, _) => AutoStartSubOption_Changed();
 
         DualPortCheck.Checked += (_, _) =>
         {
@@ -2096,6 +2131,7 @@ public partial class MainWindow : Window
         SideGwText.Foreground = LookupBrush(gwRunning ? "TextSecondary" : "Muted");
         SetDot(GwStatusDot, gwRunning, gwStarting);
         SetDot(SideGwDot, gwRunning, gwStarting);
+        UpdateTrayStatus(modelRunning, modelStarting, gwRunning, gwStarting);
     }
 
     // ---------- Information page ----------
@@ -2734,6 +2770,10 @@ public partial class MainWindow : Window
             SetText(ReasoningBudgetBox, settings.ReasoningBudget);
             SetText(ReasoningMsgBox, settings.ReasoningMsg);
             SetText(ExtraArgsBox, settings.ExtraArgs);
+            if (settings.AutoStartLanguageModel.HasValue)
+                AutoModelCheck.IsChecked = settings.AutoStartLanguageModel.Value;
+            if (settings.AutoStartImageModel.HasValue)
+                AutoGatewayCheck.IsChecked = settings.AutoStartImageModel.Value;
         }
         catch
         {
@@ -2793,7 +2833,10 @@ public partial class MainWindow : Window
                 ImageMax = ImageMaxBox.Text.Trim(),
                 ReasoningBudget = ReasoningBudgetBox.Text.Trim(),
                 ReasoningMsg = ReasoningMsgBox.Text.Trim(),
-                ExtraArgs = ExtraArgsBox.Text
+                ExtraArgs = ExtraArgsBox.Text,
+                AutoStartEnabled = AutoStartCheck.IsChecked == true,
+                AutoStartLanguageModel = AutoModelCheck.IsChecked == true,
+                AutoStartImageModel = AutoGatewayCheck.IsChecked == true
             };
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(ConfigPath, json, new UTF8Encoding(false));
@@ -2817,6 +2860,208 @@ public partial class MainWindow : Window
             combo.SelectedItem = value;
     }
 
+    // ---------- Auto start and tray ----------
+
+    private static bool IsAutoStartEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AutoStartRegistryPath, writable: false);
+            string? value = key?.GetValue(AutoStartValueName) as string;
+            string? exe = Environment.ProcessPath;
+            return !string.IsNullOrWhiteSpace(value) &&
+                   !string.IsNullOrWhiteSpace(exe) &&
+                   value.Contains(exe, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool SetAutoStart(bool enabled)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(AutoStartRegistryPath);
+            if (key == null)
+                return false;
+            if (enabled)
+            {
+                string? exe = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exe))
+                    return false;
+                key.SetValue(AutoStartValueName, "\"" + exe + "\" --startup", RegistryValueKind.String);
+            }
+            else
+            {
+                key.DeleteValue(AutoStartValueName, throwOnMissingValue: false);
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void ApplyAutoStartStateFromRegistry()
+    {
+        _suppressAutoStartEvents = true;
+        AutoStartCheck.IsChecked = IsAutoStartEnabled();
+        _suppressAutoStartEvents = false;
+        UpdateAutoStartUi();
+    }
+
+    private void AutoStartCheck_Changed()
+    {
+        if (_suppressAutoStartEvents)
+            return;
+        bool enabled = AutoStartCheck.IsChecked == true;
+        if (!SetAutoStart(enabled))
+        {
+            _suppressAutoStartEvents = true;
+            AutoStartCheck.IsChecked = !enabled;
+            _suppressAutoStartEvents = false;
+            UpdateAutoStartUi();
+            AutoStartStatusText.Text = "设置失败：无法写入当前用户启动项";
+            MessageBox.Show(this, "无法修改开机自启设置。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        UpdateAutoStartUi();
+        SaveConfig();
+    }
+
+    private void AutoStartSubOption_Changed()
+    {
+        if (_suppressAutoStartEvents)
+            return;
+        if (AutoStartCheck.IsChecked == true)
+            SaveConfig();
+    }
+
+    private void UpdateAutoStartUi()
+    {
+        bool enabled = AutoStartCheck.IsChecked == true;
+        AutoModelCheck.IsEnabled = enabled;
+        AutoGatewayCheck.IsEnabled = enabled;
+        AutoStartStatusText.Text = enabled
+            ? "已开启：Windows 登录后将在托盘中启动面板"
+            : "未开启：自动启动语言模型和图像模型选项已忽略";
+    }
+
+    private void InitializeTrayIcon()
+    {
+        if (_trayIcon != null)
+            return;
+        try
+        {
+            Drawing.Icon icon;
+            try
+            {
+                string? path = Environment.ProcessPath;
+                icon = (!string.IsNullOrWhiteSpace(path) ? Drawing.Icon.ExtractAssociatedIcon(path) : null)
+                       ?? Drawing.SystemIcons.Application;
+            }
+            catch
+            {
+                icon = Drawing.SystemIcons.Application;
+            }
+
+            _trayMenu = new WinForms.ContextMenuStrip();
+            _trayShowItem = new WinForms.ToolStripMenuItem("显示 AI 面板");
+            _trayShowItem.Click += (_, _) => Dispatcher.Invoke(ShowFromTray);
+
+            _trayStartModelItem = new WinForms.ToolStripMenuItem("启动语言模型");
+            _trayStartModelItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(async () => await StartModelAsync()));
+            _trayStopModelItem = new WinForms.ToolStripMenuItem("停止语言模型");
+            _trayStopModelItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => StopModelCore(refresh: true)));
+
+            _trayStartGatewayItem = new WinForms.ToolStripMenuItem("启动图像网关");
+            _trayStartGatewayItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(async () => await StartGatewayAsync()));
+            _trayStopGatewayItem = new WinForms.ToolStripMenuItem("停止图像网关");
+            _trayStopGatewayItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => StopGatewayCore(refresh: true)));
+
+            _trayExitItem = new WinForms.ToolStripMenuItem("退出 AI 面板");
+            _trayExitItem.Click += (_, _) => Dispatcher.Invoke(ExitFromTray);
+
+            _trayMenu.Items.Add(_trayShowItem);
+            _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
+            _trayMenu.Items.Add(_trayStartModelItem);
+            _trayMenu.Items.Add(_trayStopModelItem);
+            _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
+            _trayMenu.Items.Add(_trayStartGatewayItem);
+            _trayMenu.Items.Add(_trayStopGatewayItem);
+            _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
+            _trayMenu.Items.Add(_trayExitItem);
+
+            _trayIcon = new WinForms.NotifyIcon
+            {
+                Icon = icon,
+                Text = "AI 面板",
+                ContextMenuStrip = _trayMenu,
+                Visible = true
+            };
+            _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray);
+        }
+        catch
+        {
+            _trayIcon = null;
+        }
+    }
+
+    private void ShowFromTray()
+    {
+        ShowInTaskbar = true;
+        if (!IsVisible)
+            Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void HideToTray()
+    {
+        if (_trayIcon == null)
+        {
+            WindowState = WindowState.Minimized;
+            return;
+        }
+        ShowInTaskbar = false;
+        Hide();
+        if (!_trayHintShown)
+        {
+            _trayHintShown = true;
+            _trayIcon.ShowBalloonTip(2500, "AI 面板", "已隐藏到系统托盘，双击图标可恢复。", WinForms.ToolTipIcon.Info);
+        }
+    }
+
+    private void ExitFromTray()
+    {
+        _exitRequested = true;
+        ShowFromTray();
+        Close();
+    }
+
+    private void UpdateTrayStatus(bool modelRunning, bool modelStarting, bool gwRunning, bool gwStarting)
+    {
+        if (_trayIcon != null)
+        {
+            string model = modelStarting ? "启动中" : modelRunning ? "运行中" : "未运行";
+            string gateway = gwStarting ? "启动中" : gwRunning ? "运行中" : "未运行";
+            string text = $"AI 面板 · 语言模型{model} · 图像网关{gateway}";
+            _trayIcon.Text = text.Length > 63 ? text[..63] : text;
+        }
+        if (_trayStartModelItem != null)
+            _trayStartModelItem.Enabled = !modelRunning && !modelStarting;
+        if (_trayStopModelItem != null)
+            _trayStopModelItem.Enabled = modelRunning || modelStarting;
+        if (_trayStartGatewayItem != null)
+            _trayStartGatewayItem.Enabled = !gwRunning && !gwStarting;
+        if (_trayStopGatewayItem != null)
+            _trayStopGatewayItem.Enabled = gwRunning || gwStarting;
+    }
+
     // ---------- Closing ----------
 
     protected override void OnClosing(CancelEventArgs e)
@@ -2824,6 +3069,14 @@ public partial class MainWindow : Window
         if (_closing)
         {
             base.OnClosing(e);
+            return;
+        }
+
+        if (!_exitRequested && _trayIcon != null)
+        {
+            SaveConfig();
+            e.Cancel = true;
+            HideToTray();
             return;
         }
 
@@ -2836,6 +3089,7 @@ public partial class MainWindow : Window
             if (result != MessageBoxResult.Yes)
             {
                 e.Cancel = true;
+                _exitRequested = false;
                 return;
             }
         }
@@ -2847,5 +3101,14 @@ public partial class MainWindow : Window
         StopModelCore(refresh: false);
         StopGatewayCore(refresh: false);
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+        _trayMenu?.Dispose();
+        _trayMenu = null;
+        base.OnClosed(e);
     }
 }
