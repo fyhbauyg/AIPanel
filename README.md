@@ -2,7 +2,7 @@
 
 面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，用于管理 KVMem / llama.cpp 模型服务、查看实时 Token 速度与资源占用，并管理 Qwen Image 2.1 图像网关。
 
-> 版本：2.2.0  
+> 版本：2.3.0  
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
@@ -37,6 +37,7 @@
 - 当前请求状态、已生成 token、剩余 token
 - 上下文占用、KVMem Host 缓存
 - GPU 显存、GPU 利用率、GPU 温度
+- 系统 CPU 利用率曲线与占用条
 - 系统内存、模型进程内存
 - 模型架构、层数、原生上下文、视觉投影状态
 - 运行时长、日志展开/收起
@@ -46,6 +47,13 @@
 - 选择 GGUF 模型后自动读取元数据
 - 自动查找同目录 `mmproj-*.gguf`
 - 支持 KVMem / llama.cpp worker 的完整参数表单
+- 独立 CPU 与线程页签：
+  - CPU 线程 `-t`
+  - CPU 批处理线程 `-tb`
+  - HTTP 工作线程 `--threads-http`
+  - 仅 CPU 模式（`-ngl 0`）
+  - 加载模式 `-lm` / `--load-mode`
+  - CPU 溢出缓存 `--kvmem-cpu-gb`
 - 每个字段显示推荐值、范围和说明
 - 实时命令预览，API Key 自动隐藏
 - 可选双端口：

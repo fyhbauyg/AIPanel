@@ -17,6 +17,10 @@ public sealed class PanelSettings
     public string? Fa { get; set; }
     public string? KvType { get; set; }
     public string? Threads { get; set; }
+    public string? ThreadsBatch { get; set; }
+    public string? ThreadsHttp { get; set; }
+    public string? LoadMode { get; set; }
+    public bool? CpuOnly { get; set; }
     public bool? KvMemEnabled { get; set; }
     public bool? DualPortEnabled { get; set; }
     public string? ThinkPort { get; set; }

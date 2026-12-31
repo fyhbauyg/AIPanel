@@ -16,6 +16,8 @@ public sealed class SpeedChart : FrameworkElement
 
     public string AxisUnit { get; set; } = "tok/s";
 
+    public double? FixedMax { get; set; }
+
     public void SetValues(IReadOnlyList<double> values)
     {
         _values = values.ToArray();
@@ -53,7 +55,9 @@ public sealed class SpeedChart : FrameworkElement
         double plotH = Math.Max(1, height - top - bottom);
 
         double dataMax = _values.Length == 0 ? 0 : _values.Max();
-        double axisMax = NiceMax(dataMax * 1.15);
+        double axisMax = FixedMax.HasValue && FixedMax.Value > 0
+            ? FixedMax.Value
+            : NiceMax(dataMax * 1.15);
         if (axisMax <= 0)
             axisMax = 1;
 

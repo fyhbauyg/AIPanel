@@ -63,7 +63,12 @@ public partial class MainWindow : Window
 
     private readonly List<double> _decodeHistory = new();
     private readonly List<double> _prefillHistory = new();
+    private readonly List<double> _cpuHistory = new();
     private DateTime? _lastSlotSampleUtc;
+    private DateTime? _lastCpuSampleUtc;
+    private ulong _lastCpuIdle;
+    private ulong _lastCpuKernel;
+    private ulong _lastCpuUser;
     private int _lastDecoded = -1;
     private int _lastPromptProcessed = -1;
     private DateTime? _modelStartedAt;
@@ -75,6 +80,16 @@ public partial class MainWindow : Window
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetSystemTimes(out FILETIME idleTime, out FILETIME kernelTime, out FILETIME userTime);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FILETIME
+    {
+        public uint dwLowDateTime;
+        public uint dwHighDateTime;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MEMORYSTATUSEX
@@ -139,6 +154,9 @@ public partial class MainWindow : Window
 
         PolicyCombo.ItemsSource = new[] { "user", "legacy" };
         PolicyCombo.SelectedItem = "user";
+
+        LoadModeCombo.ItemsSource = new[] { "auto", "none", "mmap", "mlock", "mmap+mlock", "dio" };
+        LoadModeCombo.SelectedItem = "auto";
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -149,6 +167,7 @@ public partial class MainWindow : Window
         UpdateCommandPreview();
         HookEvents();
         UpdateDualPortUi();
+        UpdateCpuOnlyUi();
         await UpdateStatusAsync();
         await UpdateInfoAsync();
         await UpdateGatewayInfoAsync();
@@ -511,8 +530,12 @@ public partial class MainWindow : Window
         args.Add("-c");
         args.Add(context.ToString(CultureInfo.InvariantCulture));
 
-        if (!ReqIntBox(NglBox, "GPU 层数", 0, 9999, out int ngl))
-            return args;
+        int ngl = 0;
+        if (CpuOnlyCheck.IsChecked != true)
+        {
+            if (!ReqIntBox(NglBox, "GPU 层数", 0, 9999, out ngl))
+                return args;
+        }
         args.Add("-ngl");
         args.Add(ngl.ToString(CultureInfo.InvariantCulture));
 
@@ -551,6 +574,22 @@ public partial class MainWindow : Window
             return args;
         args.Add("-t");
         args.Add(threads.ToString(CultureInfo.InvariantCulture));
+
+        if (!string.IsNullOrWhiteSpace(ThreadsBatchBox.Text))
+        {
+            if (!ReqIntBox(ThreadsBatchBox, "CPU 批处理线程", 1, 1024, out int threadsBatch))
+                return args;
+            args.Add("-tb");
+            args.Add(threadsBatch.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (!ReqIntBox(ThreadsHttpBox, "HTTP 工作线程", 0, 1024, out int threadsHttp))
+            return args;
+        args.Add("--threads-http");
+        args.Add(threadsHttp.ToString(CultureInfo.InvariantCulture));
+
+        args.Add("-lm");
+        args.Add(LoadModeCombo.SelectedItem as string ?? "auto");
 
         if (KvMemCheck.IsChecked != false)
         {
@@ -802,7 +841,7 @@ public partial class MainWindow : Window
         foreach (var box in new[]
         {
             ModelPathBox, MmprojPathBox, AliasBox, HostBox, PortBox, ContextBox, NglBox, MaxTokensBox,
-            BatchBox, UbatchBox, ParallelBox, ThreadsBox, BudgetBox, ReserveBox, HostMibBox, SinkBox,
+            BatchBox, UbatchBox, ParallelBox, ThreadsBox, ThreadsBatchBox, ThreadsHttpBox, BudgetBox, ReserveBox, HostMibBox, SinkBox,
             RecentBox, LambdaBox, TopFracBox, QueryLastBox, QueryMaxBox, GpuRatioBox, CpuGbBox,
             DiskPathBox, DiskMibBox, ImageMinBox, ImageMaxBox, ReasoningBudgetBox, ReasoningMsgBox,
             ExtraArgsBox
@@ -811,14 +850,17 @@ public partial class MainWindow : Window
             box.TextChanged += (_, _) => UpdateCommandPreview();
         }
 
-        foreach (var combo in new[] { FaCombo, KvTypeCombo, BlockCombo, ScoreAggCombo, MethodCombo, ReplayCombo, PolicyCombo })
+        foreach (var combo in new[] { FaCombo, KvTypeCombo, BlockCombo, ScoreAggCombo, MethodCombo, ReplayCombo, PolicyCombo, LoadModeCombo })
             combo.SelectionChanged += (_, _) => UpdateCommandPreview();
 
-        foreach (var check in new[] { KvMemCheck, LrfuCheck, MmprojCpuCheck })
+        foreach (var check in new[] { KvMemCheck, LrfuCheck, MmprojCpuCheck, CpuOnlyCheck })
         {
             check.Checked += (_, _) => UpdateCommandPreview();
             check.Unchecked += (_, _) => UpdateCommandPreview();
         }
+
+        CpuOnlyCheck.Checked += (_, _) => UpdateCpuOnlyUi();
+        CpuOnlyCheck.Unchecked += (_, _) => UpdateCpuOnlyUi();
 
         DualPortCheck.Checked += (_, _) =>
         {
@@ -842,6 +884,12 @@ public partial class MainWindow : Window
         ReasoningMsgBox.IsEnabled = !dual;
     }
 
+    private void UpdateCpuOnlyUi()
+    {
+        NglBox.IsEnabled = CpuOnlyCheck.IsChecked != true;
+        UpdateCommandPreview();
+    }
+
     // ---------- Defaults and reset ----------
 
     private void ResetModel_Click(object sender, RoutedEventArgs e)
@@ -863,6 +911,10 @@ public partial class MainWindow : Window
         FaCombo.SelectedItem = "on";
         KvTypeCombo.SelectedItem = "q4_0";
         ThreadsBox.Text = "0";
+        ThreadsBatchBox.Text = "";
+        ThreadsHttpBox.Text = "0";
+        LoadModeCombo.SelectedItem = "auto";
+        CpuOnlyCheck.IsChecked = false;
 
         KvMemCheck.IsChecked = true;
         BlockCombo.SelectedItem = "128";
@@ -893,6 +945,7 @@ public partial class MainWindow : Window
         ExtraArgsBox.Text = "";
 
         UpdateDualPortUi();
+        UpdateCpuOnlyUi();
         UpdateCommandPreview();
     }
 
@@ -1952,6 +2005,8 @@ public partial class MainWindow : Window
         if (!_loaded)
             return;
 
+        UpdateCpuUsage();
+
         bool modelProc = IsProcessAlive(_modelProcess);
         bool dualPort = DualPortCheck.IsChecked == true;
         int port = modelProc ? _activeModelPort : GetUiWorkerPort();
@@ -2200,6 +2255,47 @@ public partial class MainWindow : Window
 
         long modelBytes = GetModelWorkingSetBytes();
         InfoModelMemText.Text = modelBytes > 0 ? FormatBytes(modelBytes) : "—";
+    }
+
+    private static ulong ToUInt64(FILETIME time)
+        => ((ulong)time.dwHighDateTime << 32) | time.dwLowDateTime;
+
+    private void UpdateCpuUsage()
+    {
+        if (!GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user))
+        {
+            InfoCpuText.Text = "—";
+            CpuUsageBar.Value = 0;
+            return;
+        }
+
+        ulong currentIdle = ToUInt64(idle);
+        ulong currentKernel = ToUInt64(kernel);
+        ulong currentUser = ToUInt64(user);
+        double usage = 0;
+
+        if (_lastCpuSampleUtc != null)
+        {
+            ulong idleDelta = currentIdle >= _lastCpuIdle ? currentIdle - _lastCpuIdle : 0;
+            ulong kernelDelta = currentKernel >= _lastCpuKernel ? currentKernel - _lastCpuKernel : 0;
+            ulong userDelta = currentUser >= _lastCpuUser ? currentUser - _lastCpuUser : 0;
+            ulong total = kernelDelta + userDelta;
+            if (total > 0)
+                usage = Math.Clamp((double)(total - Math.Min(idleDelta, total)) / total * 100.0, 0, 100);
+        }
+
+        _lastCpuIdle = currentIdle;
+        _lastCpuKernel = currentKernel;
+        _lastCpuUser = currentUser;
+        _lastCpuSampleUtc = DateTime.UtcNow;
+
+        AppendSample(_cpuHistory, usage);
+        double peak = _cpuHistory.Count > 0 ? _cpuHistory.Max() : 0;
+
+        InfoCpuText.Text = usage.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        CpuUsageBar.Value = usage;
+        CpuUsageChart.SetValues(_cpuHistory);
+        CpuChartInfoText.Text = $"最近 {ChartPoints} 个采样点（约 2 分钟）· 当前 {usage:0.0}% · 峰值 {peak:0.0}%";
     }
 
     private static async Task<string?> GetSlotsJsonAsync(int port)
@@ -2483,6 +2579,11 @@ public partial class MainWindow : Window
             SetCombo(FaCombo, settings.Fa);
             SetCombo(KvTypeCombo, settings.KvType);
             SetText(ThreadsBox, settings.Threads);
+            SetText(ThreadsBatchBox, settings.ThreadsBatch);
+            SetText(ThreadsHttpBox, settings.ThreadsHttp);
+            SetCombo(LoadModeCombo, settings.LoadMode);
+            if (settings.CpuOnly.HasValue)
+                CpuOnlyCheck.IsChecked = settings.CpuOnly.Value;
 
             if (settings.KvMemEnabled.HasValue)
                 KvMemCheck.IsChecked = settings.KvMemEnabled.Value;
@@ -2544,6 +2645,10 @@ public partial class MainWindow : Window
                 Fa = FaCombo.SelectedItem as string,
                 KvType = KvTypeCombo.SelectedItem as string,
                 Threads = ThreadsBox.Text.Trim(),
+                ThreadsBatch = ThreadsBatchBox.Text.Trim(),
+                ThreadsHttp = ThreadsHttpBox.Text.Trim(),
+                LoadMode = LoadModeCombo.SelectedItem as string,
+                CpuOnly = CpuOnlyCheck.IsChecked == true,
                 KvMemEnabled = KvMemCheck.IsChecked == true,
                 Block = BlockCombo.SelectedItem as string,
                 Budget = BudgetBox.Text.Trim(),

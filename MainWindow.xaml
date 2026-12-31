@@ -231,6 +231,19 @@
                                 </Border>
                             </Grid>
 
+                            <Border Style="{StaticResource CardBorderStyle}" Padding="16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="CPU 利用率" Style="{StaticResource SectionTitleStyle}"/>
+                                    <TextBlock Text="系统全部逻辑核心的实时利用率，单位 %"
+                                               Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                    <local:SpeedChart x:Name="CpuUsageChart" Height="170"
+                                                      Margin="0,10,0,0" AxisUnit="%" FixedMax="100"
+                                                      EmptyText="等待 CPU 采样…"/>
+                                    <TextBlock x:Name="CpuChartInfoText" Text="最近 80 个采样点（约 2 分钟）"
+                                               Style="{StaticResource HintTextStyle}" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Details and resources -->
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -349,6 +362,16 @@
                                     <StackPanel>
                                         <TextBlock Text="资源占用" Style="{StaticResource SectionTitleStyle}"/>
                                         <StackPanel Margin="0,12,0,0">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="CPU 利用率" Style="{StaticResource InfoLabelStyle}"/>
+                                                <TextBlock x:Name="InfoCpuText" Grid.Column="1" Text="—"
+                                                           Style="{StaticResource InfoValueStyle}"/>
+                                            </Grid>
+                                            <ProgressBar x:Name="CpuUsageBar" Maximum="100" Margin="0,0,0,12"/>
                                             <Grid Margin="0,0,0,6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -561,10 +584,40 @@
                                             <ComboBox x:Name="KvTypeCombo"/>
                                             <TextBlock Text="推荐 q4_0 · 可选 f16 / f32 / q8_0 / q5_0 / q4_0" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
+                                    </UniformGrid>
+                                </TabItem>
+
+                                <TabItem Header="CPU 与线程">
+                                    <UniformGrid Columns="2" Margin="0,14,0,0">
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="CPU 线程 -t（0=自动）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="ThreadsBox" Text="0"/>
                                             <TextBlock Text="推荐 0（自动） · 范围 0–1024" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="CPU 批处理线程 -tb" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ThreadsBatchBox"/>
+                                            <TextBlock Text="推荐留空（跟随 -t） · 范围 1–1024" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="HTTP 工作线程 --threads-http" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="ThreadsHttpBox" Text="0"/>
+                                            <TextBlock Text="推荐 0（自动） · 范围 0–1024" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="仅 CPU 模式" Style="{StaticResource FieldLabelStyle}"/>
+                                            <CheckBox x:Name="CpuOnlyCheck" Content="仅 CPU 运行（-ngl 0）"/>
+                                            <TextBlock Text="推荐关闭 · 开启后忽略 GPU 层数，强制 -ngl 0" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="加载模式 -lm / --load-mode" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="LoadModeCombo"/>
+                                            <TextBlock Text="推荐 auto · 可选 auto / none / mmap / mlock / mmap+mlock / dio" Style="{StaticResource FieldHintStyle}"/>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                            <TextBlock Text="CPU 溢出缓存（GiB，0=关闭）" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="CpuGbBox" Text="0"/>
+                                            <TextBlock Text="推荐 0（关闭） · 范围 0–1024 GiB" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                     </UniformGrid>
                                 </TabItem>
@@ -655,11 +708,6 @@
                                             <TextBlock Text="GPU 预算比例（0–1）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="GpuRatioBox" Text="0.50"/>
                                             <TextBlock Text="推荐 0.50 · 范围 0–1" Style="{StaticResource FieldHintStyle}"/>
-                                        </StackPanel>
-                                        <StackPanel Style="{StaticResource FieldPanelStyle}">
-                                            <TextBlock Text="CPU 溢出缓存（GiB，0=关闭）" Style="{StaticResource FieldLabelStyle}"/>
-                                            <TextBox x:Name="CpuGbBox" Text="0"/>
-                                            <TextBlock Text="推荐 0（关闭） · 范围 0–1024 GiB" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="SSD 缓存目录（可选）" Style="{StaticResource FieldLabelStyle}"/>
