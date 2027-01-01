@@ -2,7 +2,7 @@
 
 面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，用于管理 KVMem / llama.cpp 模型服务、查看实时 Token 速度与资源占用，并管理 Qwen Image 2.1 图像网关。
 
-> 版本：2.5.3  
+> 版本：2.5.4  
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
@@ -70,6 +70,7 @@
   - 默认 8081 思考 / 8080 不思考，可自定义
   - 关闭后恢复单端口模式
 - Host 缓存填 `0` 或留空时保持为 `0`，不再自动替换为 4096；若同时填写 SSD 缓存目录和配额，面板会提示并隐式禁用 SSD，启动时不传 SSD 参数。改为正数 Host 缓存后 SSD 恢复生效
+- KVMem 查询重放模式默认改为 `legacy`；`auto` 在当前 worker 的带 system prompt 短请求中可能丢失用户问题，`legacy` 已实测能正确看到用户提问
 - 设置保存到 `C:\AI\ai_panel.settings.json`
 
 ### 托盘与开机自启

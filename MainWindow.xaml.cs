@@ -168,7 +168,7 @@ public partial class MainWindow : Window
         MethodCombo.SelectedItem = "retrieval";
 
         ReplayCombo.ItemsSource = new[] { "auto", "legacy" };
-        ReplayCombo.SelectedItem = "auto";
+        ReplayCombo.SelectedItem = "legacy";
 
         PolicyCombo.ItemsSource = new[] { "user", "legacy" };
         PolicyCombo.SelectedItem = "user";
@@ -1105,7 +1105,7 @@ public partial class MainWindow : Window
         MethodCombo.SelectedItem = "retrieval";
         QueryLastBox.Text = "64";
         QueryMaxBox.Text = "512";
-        ReplayCombo.SelectedItem = "auto";
+        ReplayCombo.SelectedItem = "legacy";
         PolicyCombo.SelectedItem = "user";
         GpuRatioBox.Text = "0.50";
         CpuGbBox.Text = "0";

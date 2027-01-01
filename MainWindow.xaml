@@ -711,7 +711,7 @@
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="查询重放模式" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="ReplayCombo"/>
-                                            <TextBlock Text="推荐 auto · 可选 auto / legacy" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock Text="推荐 legacy · 可选 auto / legacy（auto 可能丢失短提示中的用户问题）" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="查询策略" Style="{StaticResource FieldLabelStyle}"/>
