@@ -1106,6 +1106,11 @@
                                                         <TextBlock Text="推荐开启 · 6GB 显存下减少 pinned memory 与缓存" Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="保留 VRAM（GB）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="GwReserveVramBox" Text="1"/>
+                                                        <TextBlock Text="推荐 1 · 范围 0–4 · 0 = 不预留；conserve_memory 开启时生效" Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="推理后端" Style="{StaticResource FieldLabelStyle}"/>
                                                         <CheckBox x:Name="GwSageCheck" Content="use_sage_attention"/>
                                                         <TextBlock Text="推荐关闭 · 显卡支持时可尝试开启" Style="{StaticResource FieldHintStyle}"/>

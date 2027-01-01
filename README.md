@@ -2,7 +2,7 @@
 
 面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，用于管理 KVMem / llama.cpp 模型服务、查看实时 Token 速度与资源占用，并管理 Qwen Image 2.1 图像网关。
 
-> 版本：2.5.2  
+> 版本：2.5.3  
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
@@ -95,6 +95,7 @@
   - 空闲释放秒数
   - ComfyUI 根目录、Python 解释器
   - `conserve_memory`
+  - 保留 VRAM（GB，默认 1；范围 0–4；0 表示不预留，conserve_memory 开启时生效）
   - `use_sage_attention`
   - 视频服务端口
   - 模型 ID、质量/Turbo UNet、CLIP、VAE、ControlNet 补丁

@@ -1567,6 +1567,7 @@ public partial class MainWindow : Window
             SetGatewayApiKey(GetNodeString(obj, "api_key") ?? "");
             GwIdleBox.Text = GetNodeInt(obj, "idle_seconds", 600).ToString(CultureInfo.InvariantCulture);
             GwConserveCheck.IsChecked = GetNodeBool(obj, "conserve_memory", true);
+            GwReserveVramBox.Text = GetNodeDouble(obj, "reserve_vram_gb", 1.0).ToString("0.###", CultureInfo.InvariantCulture);
             GwSageCheck.IsChecked = GetNodeBool(obj, "use_sage_attention", false);
             GwComfyRootBox.Text = GetNodeString(obj, "comfy_root") ?? @"C:\AI\CreativeModels\ComfyUI";
             GwPythonBox.Text = GetNodeString(obj, "python_executable") ?? GatewayPython;
@@ -1594,7 +1595,7 @@ public partial class MainWindow : Window
         GwClipVaeInfoText.Text = $"{ValueOrDash(GwClipModelBox.Text)} · {ValueOrDash(GwVaeModelBox.Text)}";
         GwControlInfoText.Text = ValueOrDash(GwControlPatchBox.Text);
         GwInferenceInfoText.Text =
-            $"空闲 {GwIdleBox.Text.Trim()}s · conserve {(GwConserveCheck.IsChecked == true ? "开" : "关")} · sage {(GwSageCheck.IsChecked == true ? "开" : "关")} · 视频端口 {ValueOrDash(GwVideoPortsBox.Text)}";
+            $"空闲 {GwIdleBox.Text.Trim()}s · conserve {(GwConserveCheck.IsChecked == true ? "开" : "关")} · 保留 VRAM {ValueOrDash(GwReserveVramBox.Text)}GB · sage {(GwSageCheck.IsChecked == true ? "开" : "关")} · 视频端口 {ValueOrDash(GwVideoPortsBox.Text)}";
         GwApiKeyInfoText.Text = GetGatewayApiKey().Length >= 16 ? "已配置（隐藏）" : "未配置或不足 16 位";
         GwModelInfoText.Text = ValueOrDash(GwModelIdBox.Text);
         GwModelSubText.Text = "quality / turbo 预设";
@@ -1623,6 +1624,17 @@ public partial class MainWindow : Window
         if (obj == null || !obj.TryGetPropertyValue(key, out JsonNode? node) || node is not JsonValue value)
             return fallback;
         return value.TryGetValue<bool>(out bool result) ? result : fallback;
+    }
+
+    private static double GetNodeDouble(JsonObject? obj, string key, double fallback)
+    {
+        if (obj == null || !obj.TryGetPropertyValue(key, out JsonNode? node) || node is not JsonValue value)
+            return fallback;
+        if (value.TryGetValue<double>(out double result))
+            return result;
+        if (value.TryGetValue<int>(out int intResult))
+            return intResult;
+        return fallback;
     }
 
     private static int GetNodeInt(JsonObject? obj, string key, int fallback)
@@ -1722,7 +1734,7 @@ public partial class MainWindow : Window
         GwLatestJobText.Text = GetLatestGatewayJobSummary();
         GwApiKeyInfoText.Text = apiKey.Length >= 16 ? "已配置（隐藏）" : "未配置或不足 16 位";
         GwInferenceInfoText.Text =
-            $"空闲 {GwIdleBox.Text.Trim()}s · conserve {(GwConserveCheck.IsChecked == true ? "开" : "关")} · sage {(GwSageCheck.IsChecked == true ? "开" : "关")} · 视频端口 {ValueOrDash(GwVideoPortsBox.Text)}";
+            $"空闲 {GwIdleBox.Text.Trim()}s · conserve {(GwConserveCheck.IsChecked == true ? "开" : "关")} · 保留 VRAM {ValueOrDash(GwReserveVramBox.Text)}GB · sage {(GwSageCheck.IsChecked == true ? "开" : "关")} · 视频端口 {ValueOrDash(GwVideoPortsBox.Text)}";
         GwQualityInfoText.Text = ValueOrDash(GwQualityUnetBox.Text);
         GwTurboInfoText.Text = ValueOrDash(GwTurboUnetBox.Text);
         GwClipVaeInfoText.Text = $"{ValueOrDash(GwClipModelBox.Text)} · {ValueOrDash(GwVaeModelBox.Text)}";
@@ -1839,10 +1851,11 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private bool TryValidateGatewaySettings(out int idleSeconds, out List<int> videoPorts, out string? error)
+    private bool TryValidateGatewaySettings(out int idleSeconds, out List<int> videoPorts, out double reserveVramGb, out string? error)
     {
         idleSeconds = 0;
         videoPorts = new List<int>();
+        reserveVramGb = 0;
         error = null;
         if (GetGatewayApiKey().Length < 16)
         {
@@ -1853,6 +1866,12 @@ public partial class MainWindow : Window
             idleSeconds < 6 || idleSeconds > 86400)
         {
             error = "空闲释放时间需为 6–86400 秒";
+            return false;
+        }
+        if (!double.TryParse(GwReserveVramBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out reserveVramGb) ||
+            reserveVramGb < 0 || reserveVramGb > 4)
+        {
+            error = "保留 VRAM 需为 0–4 的数值（单位 GB）";
             return false;
         }
         string comfyRoot = GwComfyRootBox.Text.Trim();
@@ -1901,7 +1920,7 @@ public partial class MainWindow : Window
 
     private void SaveGatewaySettings_Click(object sender, RoutedEventArgs e)
     {
-        if (!TryValidateGatewaySettings(out int idleSeconds, out List<int> videoPorts, out string? error))
+        if (!TryValidateGatewaySettings(out int idleSeconds, out List<int> videoPorts, out double reserveVramGb, out string? error))
         {
             MessageBox.Show(this, "网关设置有误：" + error, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -1918,6 +1937,7 @@ public partial class MainWindow : Window
             obj["api_key"] = GetGatewayApiKey();
             obj["idle_seconds"] = idleSeconds;
             obj["conserve_memory"] = GwConserveCheck.IsChecked == true;
+            obj["reserve_vram_gb"] = reserveVramGb;
             obj["use_sage_attention"] = GwSageCheck.IsChecked == true;
             obj["comfy_root"] = GwComfyRootBox.Text.Trim();
             obj["python_executable"] = GwPythonBox.Text.Trim();
