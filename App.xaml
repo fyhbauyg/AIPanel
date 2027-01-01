@@ -17,6 +17,7 @@
         <SolidColorBrush x:Key="AccentPressed" Color="#FF4DB8E8" />
         <SolidColorBrush x:Key="Green" Color="#FF6CCB5F" />
         <SolidColorBrush x:Key="Red" Color="#FFE5484D" />
+        <SolidColorBrush x:Key="Warning" Color="#FFFFB454" />
 
         <Style x:Key="CardBorderStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardBg}" />
@@ -590,7 +591,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <Border Background="Transparent" Padding="0,0,0,8">
                                 <TabPanel IsItemsHost="True" />

@@ -661,7 +661,7 @@
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="Host 缓存（MiB）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="HostMibBox" Text="4096"/>
-                                            <TextBlock Text="推荐 4096 MiB · 范围 0–1048576 · 0/留空不限制；启用 SSD 时 0 自动按 4096" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock Text="推荐 4096 MiB · 范围 0–1048576 · 0/留空不限制，但会隐式禁用 SSD" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="Sink token（保留开头）" Style="{StaticResource FieldLabelStyle}"/>
@@ -726,12 +726,18 @@
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="SSD 缓存目录（可选）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="DiskPathBox"/>
-                                            <TextBlock Text="推荐留空 · 可选；启用 SSD 配额时必填" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock Text="推荐留空 · 可选；SSD 需要正数 Host 缓存" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="SSD 配额（MiB，0=关闭）" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="DiskMibBox" Text="0"/>
                                             <TextBlock Text="推荐 0（关闭） · 范围 0–1048576 MiB" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock x:Name="SsdIgnoredWarningText"
+                                                       Text="Host 缓存为 0：SSD 缓存已隐式禁用，本次启动不会传入 SSD 参数。设置正数 Host 缓存后才启用 SSD。"
+                                                       Style="{StaticResource FieldHintStyle}"
+                                                       Foreground="{StaticResource Warning}"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="Collapsed"/>
                                         </StackPanel>
                                     </UniformGrid>
                                 </TabItem>

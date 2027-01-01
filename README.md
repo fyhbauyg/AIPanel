@@ -2,7 +2,7 @@
 
 面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，用于管理 KVMem / llama.cpp 模型服务、查看实时 Token 速度与资源占用，并管理 Qwen Image 2.1 图像网关。
 
-> 版本：2.5.0  
+> 版本：2.5.2  
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
@@ -69,6 +69,7 @@
   - 不思考端口经本地反向代理，强制 `enable_thinking=false`
   - 默认 8081 思考 / 8080 不思考，可自定义
   - 关闭后恢复单端口模式
+- Host 缓存填 `0` 或留空时保持为 `0`，不再自动替换为 4096；若同时填写 SSD 缓存目录和配额，面板会提示并隐式禁用 SSD，启动时不传 SSD 参数。改为正数 Host 缓存后 SSD 恢复生效
 - 设置保存到 `C:\AI\ai_panel.settings.json`
 
 ### 托盘与开机自启
@@ -97,6 +98,7 @@
   - `use_sage_attention`
   - 视频服务端口
   - 模型 ID、质量/Turbo UNet、CLIP、VAE、ControlNet 补丁
+- 图像网关设置页使用受限高度的滚动区域，底部保存栏固定在窗口内，底部权重字段可滚动查看
 - 图像网关 API Key 支持随机生成、显示或隐藏和复制（至少 16 位）
 - 保存到 `C:\AI\CreativeModels\gateway-config.json`，保存前备份到 `C:\AI\backups\gateway-config-*.json`
 - 兼容 `dsh-qwen-studio` 3.1.3 的 `dsh-qwen` v1 协议

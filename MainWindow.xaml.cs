@@ -628,12 +628,20 @@ public partial class MainWindow : Window
             string diskPath = CleanPathValue(DiskPathBox.Text);
             if (!ReqIntBox(DiskMibBox, "SSD 配额", 0, 1048576, out int diskMib))
                 return args;
-            if (diskMib > 0 && diskPath.Length == 0)
+            string hostText = HostMibBox.Text.Trim();
+            int hostMib;
+            if (hostText.Length == 0)
+                hostMib = 0;
+            else if (!ReqIntBox(HostMibBox, "KVMem Host 缓存", 0, 1048576, out hostMib))
+                return args;
+            // The worker rejects SSD when Host is 0/omitted. Keep the user's Host=0
+            // and implicitly drop the SSD layer instead of silently changing Host.
+            if (hostMib > 0 && diskMib > 0 && diskPath.Length == 0)
             {
                 _buildError = "设置 SSD 配额时需要填写 SSD 缓存目录";
                 return args;
             }
-            bool diskEnabled = diskPath.Length > 0 && diskMib > 0;
+            bool diskEnabled = hostMib > 0 && diskPath.Length > 0 && diskMib > 0;
 
             if (!ReqIntText(BlockCombo.SelectedItem as string ?? "128", "KVMem 块大小", 1, 1048576, out int block))
                 return args;
@@ -650,10 +658,6 @@ public partial class MainWindow : Window
             args.Add("--kvmem-gen-reserve");
             args.Add(reserve.ToString(CultureInfo.InvariantCulture));
 
-            if (!ReqIntBox(HostMibBox, "KVMem Host 缓存", 0, 1048576, out int hostMib))
-                return args;
-            if (diskEnabled && hostMib <= 0)
-                hostMib = 4096;
             if (hostMib > 0)
             {
                 args.Add("--kvmem-host-mib");
@@ -841,10 +845,27 @@ public partial class MainWindow : Window
     private static string CleanPathValue(string? value)
         => (value ?? "").Trim().Trim('"');
 
+    private void UpdateSsdConflictUi()
+    {
+        if (SsdIgnoredWarningText == null)
+            return;
+
+        string hostText = HostMibBox.Text.Trim();
+        bool hostZero = hostText.Length == 0 ||
+                        (int.TryParse(hostText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hostMib) && hostMib == 0);
+        bool ssdRequested = CleanPathValue(DiskPathBox.Text).Length > 0 &&
+                            int.TryParse(DiskMibBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskMib) &&
+                            diskMib > 0;
+        SsdIgnoredWarningText.Visibility = KvMemCheck.IsChecked != false && hostZero && ssdRequested
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     private void UpdateCommandPreview()
     {
         if (!_loaded)
             return;
+        UpdateSsdConflictUi();
         var args = BuildModelArgs(preview: true, out string? error);
         if (error != null)
         {
