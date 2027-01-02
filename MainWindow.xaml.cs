@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private Process? _proxyProcess;
     private Process? _gatewayProcess;
     private Process? _moeProcess;
+    private Process? _moeProxyProcess;
     private int _activeModelPort = 18213;
     private int _activeProxyPort;
     private DispatcherTimer _statusTimer = null!;
@@ -1236,6 +1237,7 @@ public partial class MainWindow : Window
         {
             StopMoeCore(refresh: false);
             KillPort(GetMoePort());
+            KillPort(GetMoePort() + 1);
         }
         if (keep != "image")
         {
@@ -1251,7 +1253,10 @@ public partial class MainWindow : Window
                 ports.Add(proxyPort);
         }
         if (keep != "moe")
+        {
             ports.Add(GetMoePort());
+            ports.Add(GetMoePort() + 1);
+        }
         if (keep != "image")
         {
             ports.Add(GatewayPort);
@@ -2358,7 +2363,7 @@ public partial class MainWindow : Window
             return true;
         }
 
-        if (!ReadInt(MoePortBox, "监听端口", 1, 65535, out int port) ||
+        if (!ReadInt(MoePortBox, "监听端口", 1, 65534, out int port) ||
             !ReadInt(MoeContextBox, "上下文 -c", 1, 2147483647, out int context) ||
             !ReadInt(MoeBudgetBox, "工作集 B", 0, 2147483647, out int budget) ||
             !ReadInt(MoeReserveBox, "生成预留 R", 1, 2147483647, out int reserve) ||
@@ -2391,12 +2396,19 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"端口 {port} 已被占用。请先停止现有服务或修改端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        int internalPort = port + 1;
+        if (await PortOpenAsync(internalPort))
+        {
+            MessageBox.Show(this, $"MoE 内部端口 {internalPort} 已被占用。请修改监听端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         SaveConfig();
         MoeLogBox.Text = "";
         AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 启动混合专家模型：{Path.GetFileName(model)}");
         AppendMoeLog("运行时：" + runtimeRoot);
         AppendMoeLog($"端口 {port} · Context {context} · B {budget} · R {reserve} · Host {hostMib} MiB");
+        AppendMoeLog($"局域网入口：0.0.0.0:{port} → 127.0.0.1:{internalPort}（透传思考参数）");
 
         string mmproj = CleanPathValue(MoeMmprojBox.Text);
         string visionWorker = Path.Combine(runtimeRoot, "workers", "polystrata", "strata-vision.exe");
@@ -2426,7 +2438,7 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add("--host");
         psi.ArgumentList.Add("127.0.0.1");
         psi.ArgumentList.Add("--port");
-        psi.ArgumentList.Add(port.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add(internalPort.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--context");
         psi.ArgumentList.Add(context.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--budget");
@@ -2500,15 +2512,143 @@ public partial class MainWindow : Window
         }
 
         AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 已启动，PID {process.Id}");
+        bool proxyOk = await StartMoeProxyAsync(port, internalPort);
+        if (!proxyOk)
+        {
+            AppendMoeLog("MoE 局域网代理启动失败，正在回滚混合专家进程。");
+            StopMoeCore(refresh: false);
+            MessageBox.Show(this, "MoE 局域网代理启动失败。请查看运行日志。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
         ShowPage(PageView.Moe);
         MoeTabs.SelectedIndex = 0;
         await UpdateStatusAsync();
         UpdateMoeInfoUi();
     }
 
+    private async Task<bool> StartMoeProxyAsync(int listenPort, int upstreamPort)
+    {
+        if (!File.Exists(ProxyScriptPath))
+        {
+            AppendMoeLog("MoE 代理脚本不存在：" + ProxyScriptPath);
+            return false;
+        }
+
+        string python = ResolvePythonPath();
+        var psi = new ProcessStartInfo
+        {
+            FileName = python,
+            WorkingDirectory = Path.GetDirectoryName(ProxyScriptPath) ?? @"C:\AI\KVMem",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        psi.ArgumentList.Add("-u");
+        psi.ArgumentList.Add(ProxyScriptPath);
+        psi.ArgumentList.Add("--listen-host");
+        psi.ArgumentList.Add("0.0.0.0");
+        psi.ArgumentList.Add("--listen-port");
+        psi.ArgumentList.Add(listenPort.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--upstream-host");
+        psi.ArgumentList.Add("127.0.0.1");
+        psi.ArgumentList.Add("--upstream-port");
+        psi.ArgumentList.Add(upstreamPort.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--preserve-thinking");
+
+        var proxy = new Process
+        {
+            StartInfo = psi,
+            EnableRaisingEvents = true
+        };
+        proxy.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data != null)
+                AppendMoeLog("[moe-proxy] " + e.Data);
+        };
+        proxy.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data != null)
+                AppendMoeLog("[moe-proxy] " + e.Data);
+        };
+        proxy.Exited += (_, _) =>
+        {
+            AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] MoE 局域网代理已退出（代码 {TryGetExitCode(proxy)}）");
+            if (ReferenceEquals(_moeProxyProcess, proxy))
+                _moeProxyProcess = null;
+            if (!_closing)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_closing)
+                    {
+                        _ = UpdateStatusAsync();
+                        UpdateMoeInfoUi();
+                    }
+                }));
+            }
+        };
+
+        _moeProxyProcess = proxy;
+        try
+        {
+            proxy.Start();
+            proxy.BeginOutputReadLine();
+            proxy.BeginErrorReadLine();
+        }
+        catch (Exception ex)
+        {
+            _moeProxyProcess = null;
+            try { proxy.Dispose(); } catch { }
+            AppendMoeLog("MoE 局域网代理启动失败：" + ex.Message);
+            return false;
+        }
+
+        for (int i = 0; i < 30; i++)
+        {
+            await Task.Delay(150);
+            if (await PortOpenAsync(listenPort, 100))
+            {
+                AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] MoE 局域网代理已就绪，PID {proxy.Id}");
+                return true;
+            }
+            if (!IsProcessAlive(proxy))
+                break;
+        }
+
+        AppendMoeLog($"MoE 局域网代理未能监听端口 {listenPort}");
+        var failed = _moeProxyProcess;
+        _moeProxyProcess = null;
+        if (failed != null)
+        {
+            try
+            {
+                if (!failed.HasExited)
+                    failed.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+            }
+        }
+        return false;
+    }
+
     private void StopMoeCore(bool refresh)
     {
         int port = GetMoePort();
+        var proxy = _moeProxyProcess;
+        _moeProxyProcess = null;
+        if (proxy != null)
+        {
+            try
+            {
+                if (!proxy.HasExited)
+                    proxy.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+            }
+        }
         var process = _moeProcess;
         _moeProcess = null;
         if (process != null)
@@ -2523,6 +2663,7 @@ public partial class MainWindow : Window
             }
         }
         KillPort(port);
+        KillPort(port + 1);
         _moeDecodeHistory.Clear();
         _moePrefillHistory.Clear();
         MoeDecodeChart.Clear();
@@ -2761,7 +2902,7 @@ public partial class MainWindow : Window
         StartGatewayButton.Content = gwStarting ? "启动中…" : gwRunning ? "正在运行" : "启动图像网关";
 
         bool moeRunning = moeProc || moeServiceOpen;
-        bool moeStarting = moeProc && !moeOpen;
+        bool moeStarting = moeProc && !moeServiceOpen;
         string moeShort = moeStarting ? "启动中…" : moeRunning ? "运行中" : "未运行";
         MoeStatusText.Text = moeShort;
         MoeServiceStateText.Text = moeShort;

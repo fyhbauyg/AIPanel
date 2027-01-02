@@ -16,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LISTEN_HOST = "0.0.0.0"
 LISTEN_PORT = 8080
 UPSTREAM = ("127.0.0.1", 8081)
+UPSTREAM_TIMEOUT = 0  # 0 = no timeout; long prompts may prefill for tens of minutes
+PRESERVE_THINKING = False
 
 
 def log(line):
@@ -64,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             return body, False
         streaming = bool(data.get("stream"))
+        if PRESERVE_THINKING:
+            return body, streaming
         kwargs = data.get("chat_template_kwargs")
         if not isinstance(kwargs, dict):
             kwargs = {}
@@ -96,7 +100,8 @@ class Handler(BaseHTTPRequestHandler):
             if body:
                 headers["Content-Length"] = str(len(body))
 
-            conn = http.client.HTTPConnection(UPSTREAM[0], UPSTREAM[1], timeout=900)
+            timeout = None if UPSTREAM_TIMEOUT <= 0 else UPSTREAM_TIMEOUT
+            conn = http.client.HTTPConnection(UPSTREAM[0], UPSTREAM[1], timeout=timeout)
             conn.request(method, self.path, body=body if body else None, headers=headers)
             resp = conn.getresponse()
             ctype = resp.getheader("Content-Type") or "application/json"
@@ -156,17 +161,23 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global LISTEN_HOST, LISTEN_PORT, UPSTREAM
-    parser = argparse.ArgumentParser(description="KVMem no-thinking reverse proxy")
+    global LISTEN_HOST, LISTEN_PORT, UPSTREAM, UPSTREAM_TIMEOUT, PRESERVE_THINKING
+    parser = argparse.ArgumentParser(description="KVMem loopback-to-LAN reverse proxy")
     parser.add_argument("--listen-host", default="0.0.0.0")
     parser.add_argument("--listen-port", type=int, default=8080)
     parser.add_argument("--upstream-host", default="127.0.0.1")
     parser.add_argument("--upstream-port", type=int, default=8081)
+    parser.add_argument("--timeout", type=int, default=0,
+                        help="upstream read timeout in seconds; 0 = no timeout")
+    parser.add_argument("--preserve-thinking", action="store_true",
+                        help="forward request bodies unchanged; let the client choose thinking/reasoning_effort")
     args = parser.parse_args()
     LISTEN_HOST = args.listen_host
     LISTEN_PORT = args.listen_port
     UPSTREAM = (args.upstream_host, args.upstream_port)
-    log(f"no-think proxy {LISTEN_HOST}:{LISTEN_PORT} -> {UPSTREAM[0]}:{UPSTREAM[1]}")
+    UPSTREAM_TIMEOUT = args.timeout
+    PRESERVE_THINKING = args.preserve_thinking
+    log(f"proxy {LISTEN_HOST}:{LISTEN_PORT} -> {UPSTREAM[0]}:{UPSTREAM[1]} preserve_thinking={PRESERVE_THINKING} (timeout={'none' if UPSTREAM_TIMEOUT <= 0 else str(UPSTREAM_TIMEOUT) + 's'})")
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), Handler)
     server.daemon_threads = True
     server.serve_forever()
