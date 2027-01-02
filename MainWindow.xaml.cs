@@ -313,9 +313,8 @@ public partial class MainWindow : Window
 
     private void ShowPage(PageView page)
     {
-        bool home = page == PageView.Home;
-        Sidebar.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
-        SidebarColumn.Width = new GridLength(home ? 0 : 220);
+        Sidebar.Visibility = Visibility.Collapsed;
+        SidebarColumn.Width = new GridLength(0);
         HomePage.Visibility = page == PageView.Home ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == PageView.Info ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == PageView.Settings ? Visibility.Visible : Visibility.Collapsed;
@@ -2733,7 +2732,7 @@ public partial class MainWindow : Window
         int port = GetMoePort();
         string model = CleanPathValue(MoeModelPathBox.Text);
         string mmproj = CleanPathValue(MoeMmprojBox.Text);
-        MoeEndpointText.Text = $"127.0.0.1:{port}";
+        MoeEndpointText.Text = $"0.0.0.0:{port}";
         MoeModelInfoText.Text = model.Length > 0 ? Path.GetFileName(model) : "Qwen4-35B-A3B";
         MoeContextInfoText.Text = MoeContextBox.Text.Trim();
         MoeBudgetInfoText.Text = $"B {MoeBudgetBox.Text.Trim()} · R {MoeReserveBox.Text.Trim()}";
@@ -3885,29 +3884,35 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
-        ShowCurrentRunningModelInfo();
+        _ = ShowCurrentRunningModelInfoAsync();
     }
 
-    private void ShowCurrentRunningModelInfo()
+    private async Task ShowCurrentRunningModelInfoAsync()
     {
-        if (IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess))
+        bool denseRunning = IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess) ||
+                            await PortOpenAsync(GetUiWorkerPort(), 120);
+        if (denseRunning)
         {
             ShowPage(PageView.Info);
+            return;
         }
-        else if (IsProcessAlive(_moeProcess))
+        bool moeRunning = IsProcessAlive(_moeProcess) || await IsMoeServiceAsync(GetMoePort());
+        if (moeRunning)
         {
             ShowPage(PageView.Moe);
             MoeTabs.SelectedIndex = 0;
+            UpdateNavSelection();
+            return;
         }
-        else if (IsProcessAlive(_gatewayProcess))
+        bool gwRunning = IsProcessAlive(_gatewayProcess) || await PortOpenAsync(GatewayPort, 120);
+        if (gwRunning)
         {
             ShowPage(PageView.Gateway);
             GatewayTabs.SelectedIndex = 0;
+            UpdateNavSelection();
+            return;
         }
-        else
-        {
-            ShowPage(PageView.Home);
-        }
+        ShowPage(PageView.Home);
     }
 
     private void HideToTray()
