@@ -2396,19 +2396,12 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"端口 {port} 已被占用。请先停止现有服务或修改端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        int internalPort = port + 1;
-        if (await PortOpenAsync(internalPort))
-        {
-            MessageBox.Show(this, $"MoE 内部端口 {internalPort} 已被占用。请修改监听端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
         SaveConfig();
         MoeLogBox.Text = "";
         AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 启动混合专家模型：{Path.GetFileName(model)}");
         AppendMoeLog("运行时：" + runtimeRoot);
         AppendMoeLog($"端口 {port} · Context {context} · B {budget} · R {reserve} · Host {hostMib} MiB");
-        AppendMoeLog($"局域网入口：0.0.0.0:{port} → 127.0.0.1:{internalPort}（透传思考参数）");
+        AppendMoeLog($"直接监听 0.0.0.0:{port}（局域网可访问，客户端可自行选择思考）");
 
         string mmproj = CleanPathValue(MoeMmprojBox.Text);
         string visionWorker = Path.Combine(runtimeRoot, "workers", "polystrata", "strata-vision.exe");
@@ -2423,6 +2416,8 @@ public partial class MainWindow : Window
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        psi.Environment["STRATA_ALLOWED_HOSTS"] = "*";
+        psi.Environment.Remove("STRATA_API_KEY");
         psi.ArgumentList.Add("-u");
         psi.ArgumentList.Add(server);
         psi.ArgumentList.Add("--source");
@@ -2436,9 +2431,9 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add("--gpu");
         psi.ArgumentList.Add(gpuUuid);
         psi.ArgumentList.Add("--host");
-        psi.ArgumentList.Add("127.0.0.1");
+        psi.ArgumentList.Add("0.0.0.0");
         psi.ArgumentList.Add("--port");
-        psi.ArgumentList.Add(internalPort.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add(port.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--context");
         psi.ArgumentList.Add(context.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--budget");
@@ -2512,14 +2507,6 @@ public partial class MainWindow : Window
         }
 
         AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 已启动，PID {process.Id}");
-        bool proxyOk = await StartMoeProxyAsync(port, internalPort);
-        if (!proxyOk)
-        {
-            AppendMoeLog("MoE 局域网代理启动失败，正在回滚混合专家进程。");
-            StopMoeCore(refresh: false);
-            MessageBox.Show(this, "MoE 局域网代理启动失败。请查看运行日志。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
         ShowPage(PageView.Moe);
         MoeTabs.SelectedIndex = 0;
         await UpdateStatusAsync();
