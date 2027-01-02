@@ -190,7 +190,7 @@
                             <Button x:Name="StartModelButton" Content="启动模型"
                                     Style="{StaticResource PrimaryButtonStyle}"
                                     Click="StartModel_Click" MinWidth="120"/>
-                            <Button Content="停止模型" Style="{StaticResource SecondaryButtonStyle}"
+                            <Button x:Name="StopModelButton" Content="停止模型" Style="{StaticResource SecondaryButtonStyle}"
                                     Margin="10,0,0,0" Click="StopModel_Click"/>
                             <Button x:Name="LogToggleButton" Content="显示日志"
                                     Style="{StaticResource SubtleButtonStyle}"
@@ -1188,9 +1188,9 @@
                                 </Grid.RowDefinitions>
                                 <Grid Grid.Row="0" Margin="0,0,0,14">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="启动图像网关" Style="{StaticResource PrimaryButtonStyle}"
+                                        <Button x:Name="StartGatewayButton" Content="启动图像网关" Style="{StaticResource PrimaryButtonStyle}"
                                                 Click="StartGateway_Click" MinWidth="132"/>
-                                        <Button Content="停止图像网关" Style="{StaticResource SecondaryButtonStyle}"
+                                        <Button x:Name="StopGatewayButton" Content="停止图像网关" Style="{StaticResource SecondaryButtonStyle}"
                                                 Margin="10,0,0,0" Click="StopGateway_Click"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"

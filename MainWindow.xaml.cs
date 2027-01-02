@@ -1294,7 +1294,6 @@ public partial class MainWindow : Window
     {
         if (IsProcessAlive(_modelProcess))
         {
-            MessageBox.Show(this, "模型已经在运行。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -2148,7 +2147,6 @@ public partial class MainWindow : Window
     {
         if (IsProcessAlive(_gatewayProcess))
         {
-            MessageBox.Show(this, "图像网关已经在运行。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         string gatewayPython = GwPythonBox.Text.Trim();
@@ -2302,7 +2300,6 @@ public partial class MainWindow : Window
     {
         if (IsProcessAlive(_moeProcess))
         {
-            MessageBox.Show(this, "混合专家模型已经在运行。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -2738,6 +2735,8 @@ public partial class MainWindow : Window
         SideModelText.Foreground = LookupBrush(modelRunning ? "TextSecondary" : "Muted");
         SetDot(ModelStatusDot, modelRunning, modelStarting);
         SetDot(SideModelDot, modelRunning, modelStarting);
+        StartModelButton.IsEnabled = !(modelRunning || modelStarting);
+        StopModelButton.IsEnabled = modelRunning || modelStarting;
 
         bool gwRunning = gwProc || gwPortOpen;
         bool gwStarting = gwProc && !gwPortOpen;
@@ -2755,6 +2754,8 @@ public partial class MainWindow : Window
         SideGwText.Foreground = LookupBrush(gwRunning ? "TextSecondary" : "Muted");
         SetDot(GwStatusDot, gwRunning, gwStarting);
         SetDot(SideGwDot, gwRunning, gwStarting);
+        StartGatewayButton.IsEnabled = !(gwRunning || gwStarting);
+        StopGatewayButton.IsEnabled = gwRunning || gwStarting;
 
         bool moeRunning = moeProc || moeOpen;
         bool moeStarting = moeProc && !moeOpen;
@@ -2764,8 +2765,8 @@ public partial class MainWindow : Window
         MoeStatusText.Foreground = LookupBrush(moeRunning ? "TextSecondary" : "Muted");
         MoeServiceStateText.Foreground = LookupBrush(moeRunning ? "TextSecondary" : "Muted");
         SetDot(MoeStatusDot, moeRunning, moeStarting);
-        MoeStartButton.IsEnabled = !moeRunning;
-        MoeStopButton.IsEnabled = moeRunning;
+        MoeStartButton.IsEnabled = !(moeRunning || moeStarting);
+        MoeStopButton.IsEnabled = moeRunning || moeStarting;
 
         UpdateTrayStatus(modelRunning, modelStarting, gwRunning, gwStarting, moeRunning, moeStarting);
     }
