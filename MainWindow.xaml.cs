@@ -70,6 +70,10 @@ public partial class MainWindow : Window
     private readonly List<double> _decodeHistory = new();
     private readonly List<double> _prefillHistory = new();
     private readonly List<double> _cpuHistory = new();
+    private readonly List<double> _moeDecodeHistory = new();
+    private readonly List<double> _moePrefillHistory = new();
+    private readonly List<double> _gwGpuMemHistory = new();
+    private readonly List<double> _gwGpuUtilHistory = new();
     private DateTime? _lastSlotSampleUtc;
     private DateTime? _lastCpuSampleUtc;
     private ulong _lastCpuIdle;
@@ -201,6 +205,7 @@ public partial class MainWindow : Window
         await UpdateStatusAsync();
         await UpdateInfoAsync();
         await UpdateGatewayInfoAsync();
+        await UpdateMoeMetricsAsync();
         UpdateMoeInfoUi();
         if (_startupMode && AutoStartCheck.IsChecked == true)
         {
@@ -464,7 +469,7 @@ public partial class MainWindow : Window
         foreach (var prefix in new[] { "Qwen3.5", "Qwen3.6", "Qwen3.8", "Qwen4", "Gemma4", "GLM-4.7", "GLM-4.6", "GPT-OSS" })
         {
             if (stem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return prefix;
+                return prefix.StartsWith("Qwen", StringComparison.OrdinalIgnoreCase) ? "qwen" : prefix;
         }
         return stem;
     }
@@ -1141,7 +1146,7 @@ public partial class MainWindow : Window
     private void ResetModel_Click(object sender, RoutedEventArgs e)
     {
         string currentModel = ModelPathBox.Text.Trim();
-        AliasBox.Text = currentModel.Length > 0 ? SuggestAlias(currentModel) : "Qwen3.5";
+        AliasBox.Text = currentModel.Length > 0 ? SuggestAlias(currentModel) : "qwen";
         HostBox.Text = "127.0.0.1";
         PortBox.Text = "18213";
         DualPortCheck.IsChecked = true;
@@ -1898,9 +1903,22 @@ public partial class MainWindow : Window
             _lastGpuSampleUtc = DateTime.UtcNow;
         }
         if (_lastGpuMetrics is GpuMetrics gpu && gpu.MemoryTotalMiB > 0)
+        {
             GwGpuText.Text = $"{gpu.MemoryUsedMiB:N0} / {gpu.MemoryTotalMiB:N0} MiB · {gpu.Utilization}% · {gpu.TemperatureC:0.0} °C";
+            AppendSample(_gwGpuMemHistory, gpu.MemoryUsedMiB);
+            AppendSample(_gwGpuUtilHistory, gpu.Utilization);
+            GwGpuMemChart.SetValues(_gwGpuMemHistory);
+            GwGpuUtilChart.SetValues(_gwGpuUtilHistory);
+            double memPeak = _gwGpuMemHistory.Count > 0 ? _gwGpuMemHistory.Max() : 0;
+            double utilPeak = _gwGpuUtilHistory.Count > 0 ? _gwGpuUtilHistory.Max() : 0;
+            GwGpuMemChartInfoText.Text = $"最近 80 个采样点 · 峰值 {memPeak:N0} MiB";
+            GwGpuUtilChartInfoText.Text = $"最近 80 个采样点 · 峰值 {utilPeak:0}%";
+        }
         else
             GwGpuText.Text = "—";
+        GwCpuChart.SetValues(_cpuHistory);
+        double gwCpuPeak = _cpuHistory.Count > 0 ? _cpuHistory.Max() : 0;
+        GwCpuChartInfoText.Text = $"最近 80 个采样点（约 2 分钟） · 峰值 {gwCpuPeak:0}%";
     }
 
     private static async Task<string?> GetGatewayJsonAsync(string path, string apiKey)
@@ -2230,6 +2248,10 @@ public partial class MainWindow : Window
         }
         KillPort(GatewayPort);
         KillPort(ComfyPort);
+        _gwGpuMemHistory.Clear();
+        _gwGpuUtilHistory.Clear();
+        GwGpuMemChart.Clear();
+        GwGpuUtilChart.Clear();
         if (refresh && !_closing)
         {
             AppendGatewayLog($"[{DateTime.Now:HH:mm:ss}] 已请求停止图像网关");
@@ -2316,7 +2338,7 @@ public partial class MainWindow : Window
         }
         string alias = MoeAliasBox.Text.Trim();
         if (alias.Length == 0)
-            alias = "Qwen4";
+            alias = "qwen";
         string gpuUuid = MoeGpuBox.Text.Trim();
         if (gpuUuid.Length == 0)
         {
@@ -2504,6 +2526,10 @@ public partial class MainWindow : Window
             }
         }
         KillPort(port);
+        _moeDecodeHistory.Clear();
+        _moePrefillHistory.Clear();
+        MoeDecodeChart.Clear();
+        MoePrefillChart.Clear();
         if (refresh && !_closing)
         {
             AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 已请求停止混合专家模型");
@@ -2524,7 +2550,7 @@ public partial class MainWindow : Window
         MoeRuntimeBox.Text = @"C:\AI\KVMem\kvmem-v0.20.poly2";
         MoeModelPathBox.Text = @"C:\AI\models\Qwen4-35B-A3B\Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf";
         MoeMmprojBox.Text = @"C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf";
-        MoeAliasBox.Text = "Qwen4";
+        MoeAliasBox.Text = "qwen";
         MoeGpuBox.Text = "GPU-4ea5f6fd-7ccf-9d03-4898-c35bf3f2e810";
         MoePortBox.Text = "8080";
         MoeContextBox.Text = "262144";
@@ -2590,12 +2616,67 @@ public partial class MainWindow : Window
         MoeConfigInfoText.Text =
             $"模型：{model}\n" +
             $"视觉投影：{(mmproj.Length > 0 ? mmproj : "未配置")}\n" +
-            $"别名：{(MoeAliasBox.Text.Trim().Length > 0 ? MoeAliasBox.Text.Trim() : "Qwen4")} · 端口：{port} · GPU：{MoeGpuBox.Text.Trim()}\n" +
+            $"客户端模型显示 ID：{(MoeAliasBox.Text.Trim().Length > 0 ? MoeAliasBox.Text.Trim() : "qwen")} · 端口：{port} · GPU：{MoeGpuBox.Text.Trim()}\n" +
             $"上下文：{MoeContextBox.Text.Trim()} · 工作集 B：{MoeBudgetBox.Text.Trim()} · 生成预留 R：{MoeReserveBox.Text.Trim()} · Host：{MoeHostMibBox.Text.Trim()} MiB\n" +
             $"Prefill：{MoePrefillBox.Text.Trim()} · 最大输出：{MoeMaxTokensBox.Text.Trim()} · KV：{MoeKvTypeBox.Text.Trim()} · MTP：{MoeMtpBox.Text.Trim()} · 思考：{MoeThinkingBox.Text.Trim()}";
         bool running = IsProcessAlive(_moeProcess);
         MoeStartButton.IsEnabled = !running;
         MoeStopButton.IsEnabled = running;
+    }
+
+    private async Task UpdateMoeMetricsAsync()
+    {
+        if (!_loaded)
+            return;
+
+        double decodeRate = 0;
+        double prefillRate = 0;
+        string liveSummary = "实时：未运行";
+        int port = GetMoePort();
+        if (await PortOpenAsync(port, 100))
+        {
+            try
+            {
+                string? json = null;
+                using (var response = await Http.GetAsync($"http://127.0.0.1:{port}/metrics"))
+                {
+                    if (response.IsSuccessStatusCode)
+                        json = await response.Content.ReadAsStringAsync();
+                }
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    var root = JsonNode.Parse(json) as JsonObject;
+                    var live = root?["live"] as JsonObject;
+                    decodeRate = GetNodeDouble(live, "tok_s", 0);
+                    prefillRate = GetNodeDouble(live, "prefill_tok_s_mean", 0);
+                    string state = GetNodeString(live, "state") ?? "unknown";
+                    double generated = GetNodeDouble(live, "generated", 0);
+                    double maxTokens = GetNodeDouble(live, "max_tokens", 0);
+                    liveSummary = state == "generating"
+                        ? $"实时：生成中 · {decodeRate:0.0} tok/s · 已生成 {generated:0}/{maxTokens:0}"
+                        : state == "reading" ? "实时：预填充中…"
+                        : state == "idle" ? "实时：空闲"
+                        : state == "unloaded" ? "实时：未加载"
+                        : $"实时：{state}";
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        AppendSample(_moeDecodeHistory, decodeRate);
+        AppendSample(_moePrefillHistory, prefillRate);
+        MoeDecodeChart.SetValues(_moeDecodeHistory);
+        MoePrefillChart.SetValues(_moePrefillHistory);
+        MoeCpuChart.SetValues(_cpuHistory);
+        MoeLiveInfoText.Text = liveSummary;
+        double decodePeak = _moeDecodeHistory.Count > 0 ? _moeDecodeHistory.Max() : 0;
+        double prefillPeak = _moePrefillHistory.Count > 0 ? _moePrefillHistory.Max() : 0;
+        double cpuPeak = _cpuHistory.Count > 0 ? _cpuHistory.Max() : 0;
+        MoeDecodeChartInfoText.Text = $"最近 80 个采样点 · 峰值 {decodePeak:0.0} tok/s";
+        MoePrefillChartInfoText.Text = $"最近 80 个采样点 · 峰值 {prefillPeak:0.0} tok/s";
+        MoeCpuChartInfoText.Text = $"最近 80 个采样点（约 2 分钟） · 峰值 {cpuPeak:0}%";
     }
 
     // ---------- Status and process/port helpers ----------
@@ -2700,6 +2781,7 @@ public partial class MainWindow : Window
         {
             await UpdateInfoAsync();
             await UpdateGatewayInfoAsync();
+            await UpdateMoeMetricsAsync();
         }
         catch
         {
@@ -3272,6 +3354,8 @@ public partial class MainWindow : Window
             SetText(ModelPathBox, settings.ModelPath);
             SetText(MmprojPathBox, settings.MmprojPath);
             SetText(AliasBox, settings.Alias);
+            if (AliasBox.Text.Trim() is "Qwen3.5" or "Qwen4")
+                AliasBox.Text = "qwen";
             SetText(HostBox, settings.Host);
             SetText(PortBox, settings.Port);
             SetText(ThinkPortBox, settings.ThinkPort);
@@ -3329,6 +3413,8 @@ public partial class MainWindow : Window
             SetText(MoeModelPathBox, settings.MoeModelPath);
             SetText(MoeMmprojBox, settings.MoeMmprojPath);
             SetText(MoeAliasBox, settings.MoeAlias);
+            if (MoeAliasBox.Text.Trim() is "Qwen4" or "Qwen3.5")
+                MoeAliasBox.Text = "qwen";
             SetText(MoeGpuBox, settings.MoeGpu);
             SetText(MoePortBox, settings.MoePort);
             if (MoePortBox.Text.Trim() == "18210")
