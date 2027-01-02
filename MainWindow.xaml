@@ -181,10 +181,8 @@
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Button Content="稠密模型设置" Style="{StaticResource SubtleButtonStyle}"
-                                Click="NavSettings_Click"/>
                         <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
-                                Margin="6,0,0,0" Click="NavHome_Click"/>
+                                Click="NavHome_Click"/>
                     </StackPanel>
 
                     <Grid Grid.Row="1" Margin="0,0,0,14">
@@ -524,10 +522,8 @@
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Button Content="返回稠密信息" Style="{StaticResource SubtleButtonStyle}"
-                                Click="NavInfo_Click"/>
                         <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
-                                Margin="6,0,0,0" Click="NavHome_Click"/>
+                                Click="NavHome_Click"/>
                     </StackPanel>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
