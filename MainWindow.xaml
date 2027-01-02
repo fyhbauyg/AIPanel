@@ -624,7 +624,7 @@
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="上下文长度 -c" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="ContextBox" Text="262144"/>
-                                            <TextBlock Text="推荐 262144（模型原生） · 范围 1–1048576" Style="{StaticResource FieldHintStyle}"/>
+                                            <TextBlock Text="默认自动读取当前模型 GGUF 的原生上下文上限" Style="{StaticResource FieldHintStyle}"/>
                                         </StackPanel>
                                         <StackPanel Style="{StaticResource FieldPanelStyle}">
                                             <TextBlock Text="GPU 层数 -ngl" Style="{StaticResource FieldLabelStyle}"/>
@@ -899,10 +899,17 @@
                             <TextBlock Text="Qwen4-35B-A3B · PolyStrata KVMem；低显存下依靠 CPU / 磁盘专家运行。"
                                        Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
                         </StackPanel>
-                        <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Click="NavHome_Click"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                            <Button x:Name="MoeInfoTabButton" Content="信息"
+                                    Style="{StaticResource PrimaryButtonStyle}" MinWidth="64" Click="NavInfo_Click"/>
+                            <Button x:Name="MoeSettingsTabButton" Content="设置"
+                                    Style="{StaticResource SubtleButtonStyle}" Margin="6,0,0,0" Click="NavSettings_Click"/>
+                            <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                                    Margin="6,0,0,0" Click="NavHome_Click"/>
+                        </StackPanel>
                     </Grid>
-                    <TabControl Grid.Row="1" x:Name="MoeTabs" SelectionChanged="MoeTabs_SelectionChanged">
+                    <TabControl Grid.Row="1" x:Name="MoeTabs" Style="{StaticResource HeaderlessTabControlStyle}"
+                                SelectionChanged="MoeTabs_SelectionChanged">
                         <TabItem Header="信息">
                             <Grid Margin="0,14,0,0">
                                 <Grid.RowDefinitions>
@@ -1100,7 +1107,7 @@
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="上下文 -c" Style="{StaticResource FieldLabelStyle}"/>
                                                         <TextBox x:Name="MoeContextBox" Text="262144"/>
-                                                        <TextBlock Text="推荐 262144 · Qwen4 支持 256K，实际速度取决于内存与磁盘"
+                                                        <TextBlock Text="默认自动读取当前模型 GGUF 的原生上下文上限"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
@@ -1118,13 +1125,13 @@
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="Host 配额（MiB）" Style="{StaticResource FieldLabelStyle}"/>
                                                         <TextBox x:Name="MoeHostMibBox" Text="4096"/>
-                                                        <TextBlock Text="推荐 4096 · 填 0 表示不使用主机缓存（可能更慢）"
+                                                        <TextBlock Text="推荐 4096 MiB · 范围 0–16777216 · 0/留空不限制（按上限 16 GiB 传入）"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="Prefill 上限" Style="{StaticResource FieldLabelStyle}"/>
                                                         <TextBox x:Name="MoePrefillBox" Text="1024"/>
-                                                        <TextBlock Text="推荐 1024 · 应不大于生成预留 R"
+                                                        <TextBlock Text="推荐 1024 · 范围 1–4096（worker 限制）· 应不大于生成预留 R"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
@@ -1135,7 +1142,7 @@
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="KV 类型" Style="{StaticResource FieldLabelStyle}"/>
-                                                        <TextBox x:Name="MoeKvTypeBox" Text="q8_0"/>
+                                                        <ComboBox x:Name="MoeKvTypeBox"/>
                                                         <TextBlock Text="推荐 q8_0 · 可选 f16 / q8_0 / int8 / int8k / fp8"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
@@ -1147,7 +1154,7 @@
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="思考模式" Style="{StaticResource FieldLabelStyle}"/>
-                                                        <TextBox x:Name="MoeThinkingBox" Text="off"/>
+                                                        <ComboBox x:Name="MoeThinkingBox"/>
                                                         <TextBlock Text="推荐 off · 可选 off / on / default"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
@@ -1184,10 +1191,17 @@
                         <TextBlock Text="Qwen Image 2.1 本地生图：查看服务信息、模型配置与运行设置。"
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
                     </StackPanel>
-                    <Button Grid.Row="0" Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Click="NavHome_Click"/>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Button x:Name="GwInfoTabButton" Content="信息"
+                                Style="{StaticResource PrimaryButtonStyle}" MinWidth="64" Click="NavInfo_Click"/>
+                        <Button x:Name="GwSettingsTabButton" Content="设置"
+                                Style="{StaticResource SubtleButtonStyle}" Margin="6,0,0,0" Click="NavSettings_Click"/>
+                        <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                                Margin="6,0,0,0" Click="NavHome_Click"/>
+                    </StackPanel>
 
-                    <TabControl Grid.Row="1" x:Name="GatewayTabs" SelectionChanged="GatewayTabs_SelectionChanged">
+                    <TabControl Grid.Row="1" x:Name="GatewayTabs" Style="{StaticResource HeaderlessTabControlStyle}"
+                                SelectionChanged="GatewayTabs_SelectionChanged">
                         <TabItem Header="信息">
                             <Grid Margin="0,14,0,0">
                                 <Grid.RowDefinitions>

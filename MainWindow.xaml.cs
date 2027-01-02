@@ -169,6 +169,12 @@ public partial class MainWindow : Window
         KvTypeCombo.ItemsSource = new[] { "f16", "f32", "q8_0", "q5_0", "q4_0" };
         KvTypeCombo.SelectedItem = "q4_0";
 
+        MoeKvTypeBox.ItemsSource = new[] { "f16", "q8_0", "int8", "int8k", "fp8" };
+        MoeKvTypeBox.SelectedItem = "q8_0";
+
+        MoeThinkingBox.ItemsSource = new[] { "off", "on", "default" };
+        MoeThinkingBox.SelectedItem = "off";
+
         BlockCombo.ItemsSource = new[] { "32", "64", "128" };
         BlockCombo.SelectedItem = "128";
 
@@ -309,6 +315,20 @@ public partial class MainWindow : Window
                         (GatewayPage.Visibility == Visibility.Visible && GatewayTabs.SelectedIndex == 1);
         NavInfo.Tag = info ? "active" : null;
         NavSettings.Tag = settings ? "active" : null;
+        var primary = (Style)FindResource("PrimaryButtonStyle");
+        var subtle = (Style)FindResource("SubtleButtonStyle");
+        if (MoePage.Visibility == Visibility.Visible)
+        {
+            bool moeInfo = MoeTabs.SelectedIndex == 0;
+            MoeInfoTabButton.Style = moeInfo ? primary : subtle;
+            MoeSettingsTabButton.Style = moeInfo ? subtle : primary;
+        }
+        if (GatewayPage.Visibility == Visibility.Visible)
+        {
+            bool gwInfo = GatewayTabs.SelectedIndex == 0;
+            GwInfoTabButton.Style = gwInfo ? primary : subtle;
+            GwSettingsTabButton.Style = gwInfo ? subtle : primary;
+        }
     }
 
     private void ShowPage(PageView page)
@@ -472,6 +492,21 @@ public partial class MainWindow : Window
                 return prefix.StartsWith("Qwen", StringComparison.OrdinalIgnoreCase) ? "qwen" : prefix;
         }
         return stem;
+    }
+
+    private static long ReadModelContextLimit(string modelPath)
+    {
+        string path = CleanPathValue(modelPath);
+        if (path.Length == 0 || !File.Exists(path))
+            return 0;
+        return GgufReader.TryRead(path)?.ContextLength ?? 0;
+    }
+
+    private void ApplyMoeContextFromModel()
+    {
+        long maxContext = ReadModelContextLimit(MoeModelPathBox.Text);
+        if (maxContext > 0)
+            MoeContextBox.Text = maxContext.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string FindMmproj(string modelPath)
@@ -1006,6 +1041,7 @@ public partial class MainWindow : Window
 
         AutoStartCheck.Checked += (_, _) => AutoStartCheck_Changed();
         AutoStartCheck.Unchecked += (_, _) => AutoStartCheck_Changed();
+        MoeModelPathBox.LostFocus += (_, _) => ApplyMoeContextFromModel();
 
         DualPortCheck.Checked += (_, _) =>
         {
@@ -1154,7 +1190,8 @@ public partial class MainWindow : Window
         NoThinkPortBox.Text = "8080";
         SetModelApiKey("");
         ModelApiKeyStatusText.Text = "已清空模型 API Key";
-        ContextBox.Text = "262144";
+        long denseMaxContext = ReadModelContextLimit(currentModel);
+        ContextBox.Text = (denseMaxContext > 0 ? denseMaxContext : 262144).ToString(CultureInfo.InvariantCulture);
         NglBox.Text = "99";
         MaxTokensBox.Text = "1024";
         BatchBox.Text = "512";
@@ -2362,24 +2399,31 @@ public partial class MainWindow : Window
             return true;
         }
 
+        string hostText = MoeHostMibBox.Text.Trim();
+        int hostMib;
+        if (hostText.Length == 0)
+            hostMib = 0;
+        else if (!ReadInt(MoeHostMibBox, "Host 配额", 0, 16777216, out hostMib))
+            return;
+        int hostArgMib = hostMib > 0 ? hostMib : 16777216;
+
         if (!ReadInt(MoePortBox, "监听端口", 1, 65534, out int port) ||
             !ReadInt(MoeContextBox, "上下文 -c", 1, 2147483647, out int context) ||
             !ReadInt(MoeBudgetBox, "工作集 B", 0, 2147483647, out int budget) ||
             !ReadInt(MoeReserveBox, "生成预留 R", 1, 2147483647, out int reserve) ||
-            !ReadInt(MoeHostMibBox, "Host 配额", 0, 2147483647, out int hostMib) ||
-            !ReadInt(MoePrefillBox, "Prefill 上限", 1, 2147483647, out int prefill) ||
+            !ReadInt(MoePrefillBox, "Prefill 上限", 1, 4096, out int prefill) ||
             !ReadInt(MoeMaxTokensBox, "最大输出 token", 1, 2147483647, out int maxTokens) ||
             !ReadInt(MoeMtpBox, "MTP 草稿数", 0, 7, out int mtpDrafts))
         {
             return;
         }
-        string kvType = MoeKvTypeBox.Text.Trim().ToLowerInvariant();
+        string kvType = (MoeKvTypeBox.SelectedItem as string ?? "").ToLowerInvariant();
         if (kvType != "f16" && kvType != "q8_0" && kvType != "int8" && kvType != "int8k" && kvType != "fp8")
         {
             MessageBox.Show(this, "KV 类型可选 f16 / q8_0 / int8 / int8k / fp8。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        string thinking = MoeThinkingBox.Text.Trim().ToLowerInvariant();
+        string thinking = (MoeThinkingBox.SelectedItem as string ?? "").ToLowerInvariant();
         if (thinking != "off" && thinking != "on" && thinking != "default")
         {
             MessageBox.Show(this, "思考模式可选 off / on / default。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -2399,7 +2443,7 @@ public partial class MainWindow : Window
         MoeLogBox.Text = "";
         AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 启动混合专家模型：{Path.GetFileName(model)}");
         AppendMoeLog("运行时：" + runtimeRoot);
-        AppendMoeLog($"端口 {port} · Context {context} · B {budget} · R {reserve} · Host {hostMib} MiB");
+        AppendMoeLog($"端口 {port} · Context {context} · B {budget} · R {reserve} · Host {(hostMib > 0 ? hostMib + " MiB" : "不限制（按 16 GiB 上限传入）")}");
         AppendMoeLog($"直接监听 0.0.0.0:{port}（局域网可访问，客户端可自行选择思考）");
 
         string mmproj = CleanPathValue(MoeMmprojBox.Text);
@@ -2440,7 +2484,7 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add("--reserve");
         psi.ArgumentList.Add(reserve.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--host-mib");
-        psi.ArgumentList.Add(hostMib.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add(hostArgMib.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--prefill");
         psi.ArgumentList.Add(prefill.ToString(CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--max-tokens");
@@ -2677,15 +2721,16 @@ public partial class MainWindow : Window
         MoeAliasBox.Text = "qwen";
         MoeGpuBox.Text = "GPU-4ea5f6fd-7ccf-9d03-4898-c35bf3f2e810";
         MoePortBox.Text = "8080";
-        MoeContextBox.Text = "262144";
+        long moeMaxContext = ReadModelContextLimit(MoeModelPathBox.Text);
+        MoeContextBox.Text = (moeMaxContext > 0 ? moeMaxContext : 262144).ToString(CultureInfo.InvariantCulture);
         MoeBudgetBox.Text = "16384";
         MoeReserveBox.Text = "2048";
         MoeHostMibBox.Text = "4096";
         MoePrefillBox.Text = "1024";
         MoeMaxTokensBox.Text = "1024";
-        MoeKvTypeBox.Text = "q8_0";
+        MoeKvTypeBox.SelectedItem = "q8_0";
         MoeMtpBox.Text = "3";
-        MoeThinkingBox.Text = "off";
+        MoeThinkingBox.SelectedItem = "off";
         UpdateMoeInfoUi();
         SaveConfig();
         MoeSettingsSavedText.Text = "已恢复默认混合专家设置";
@@ -2736,13 +2781,17 @@ public partial class MainWindow : Window
         MoeModelInfoText.Text = model.Length > 0 ? Path.GetFileName(model) : "Qwen4-35B-A3B";
         MoeContextInfoText.Text = MoeContextBox.Text.Trim();
         MoeBudgetInfoText.Text = $"B {MoeBudgetBox.Text.Trim()} · R {MoeReserveBox.Text.Trim()}";
-        MoeKvInfoText.Text = $"{MoeKvTypeBox.Text.Trim()} · Host {MoeHostMibBox.Text.Trim()} MiB";
+        string hostLabel = (MoeHostMibBox.Text.Trim() is "" or "0")
+            ? "不限制"
+            : MoeHostMibBox.Text.Trim() + " MiB";
+        string thinkingLabel = MoeThinkingBox.SelectedItem as string ?? "off";
+        MoeKvInfoText.Text = $"{MoeKvTypeBox.SelectedItem as string ?? "q8_0"} · Host {hostLabel}";
         MoeConfigInfoText.Text =
             $"模型：{model}\n" +
             $"视觉投影：{(mmproj.Length > 0 ? mmproj : "未配置")}\n" +
             $"客户端模型显示 ID：{(MoeAliasBox.Text.Trim().Length > 0 ? MoeAliasBox.Text.Trim() : "qwen")} · 端口：{port} · GPU：{MoeGpuBox.Text.Trim()}\n" +
-            $"上下文：{MoeContextBox.Text.Trim()} · 工作集 B：{MoeBudgetBox.Text.Trim()} · 生成预留 R：{MoeReserveBox.Text.Trim()} · Host：{MoeHostMibBox.Text.Trim()} MiB\n" +
-            $"Prefill：{MoePrefillBox.Text.Trim()} · 最大输出：{MoeMaxTokensBox.Text.Trim()} · KV：{MoeKvTypeBox.Text.Trim()} · MTP：{MoeMtpBox.Text.Trim()} · 思考：{MoeThinkingBox.Text.Trim()}";
+            $"上下文：{MoeContextBox.Text.Trim()} · 工作集 B：{MoeBudgetBox.Text.Trim()} · 生成预留 R：{MoeReserveBox.Text.Trim()} · Host：{hostLabel}\n" +
+            $"Prefill：{MoePrefillBox.Text.Trim()} · 最大输出：{MoeMaxTokensBox.Text.Trim()} · KV：{MoeKvTypeBox.SelectedItem as string ?? "q8_0"} · MTP：{MoeMtpBox.Text.Trim()} · 思考：{thinkingLabel}";
         bool running = IsProcessAlive(_moeProcess);
         MoeStartButton.IsEnabled = !running;
         MoeStopButton.IsEnabled = running;
@@ -3569,14 +3618,16 @@ public partial class MainWindow : Window
             if (MoePortBox.Text.Trim() == "18210")
                 MoePortBox.Text = "8080";
             SetText(MoeContextBox, settings.MoeContext);
+            if (MoeContextBox.Text.Trim().Length == 0)
+                ApplyMoeContextFromModel();
             SetText(MoeBudgetBox, settings.MoeBudget);
             SetText(MoeReserveBox, settings.MoeReserve);
             SetText(MoeHostMibBox, settings.MoeHostMib);
             SetText(MoePrefillBox, settings.MoePrefill);
             SetText(MoeMaxTokensBox, settings.MoeMaxTokens);
-            SetText(MoeKvTypeBox, settings.MoeKvType);
+            SetCombo(MoeKvTypeBox, settings.MoeKvType);
             SetText(MoeMtpBox, settings.MoeMtpDrafts);
-            SetText(MoeThinkingBox, settings.MoeThinkingMode);
+            SetCombo(MoeThinkingBox, settings.MoeThinkingMode);
             if (!string.IsNullOrWhiteSpace(settings.AutoStartBackend))
                 SetAutoStartBackend(settings.AutoStartBackend);
             else if (settings.AutoStartImageModel == true)
@@ -3660,9 +3711,9 @@ public partial class MainWindow : Window
                 MoeHostMib = MoeHostMibBox.Text.Trim(),
                 MoePrefill = MoePrefillBox.Text.Trim(),
                 MoeMaxTokens = MoeMaxTokensBox.Text.Trim(),
-                MoeKvType = MoeKvTypeBox.Text.Trim(),
+                MoeKvType = (MoeKvTypeBox.SelectedItem as string ?? "q8_0"),
                 MoeMtpDrafts = MoeMtpBox.Text.Trim(),
-                MoeThinkingMode = MoeThinkingBox.Text.Trim()
+                MoeThinkingMode = (MoeThinkingBox.SelectedItem as string ?? "off")
             };
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(ConfigPath, json, new UTF8Encoding(false));
