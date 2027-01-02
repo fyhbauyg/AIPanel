@@ -66,12 +66,12 @@
 
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition x:Name="SidebarColumn" Width="220" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Sidebar -->
-                <Border Grid.Column="0" Background="{StaticResource SidebarBg}"
+                <Border x:Name="Sidebar" Grid.Column="0" Background="{StaticResource SidebarBg}"
                         BorderBrush="#FF2F2F2F" BorderThickness="0,1,1,0">
                     <Grid Margin="0,18,0,16">
                         <Grid.RowDefinitions>
@@ -87,8 +87,6 @@
                                     Click="NavInfo_Click">信息</Button>
                             <Button x:Name="NavSettings" Style="{StaticResource NavButtonStyle}"
                                     Click="NavSettings_Click">设置</Button>
-                            <Button x:Name="NavGateway" Style="{StaticResource NavButtonStyle}"
-                                    Click="NavGateway_Click">图像网关</Button>
                         </StackPanel>
                         <StackPanel Grid.Row="3" Margin="12,0,12,0">
                             <Border Background="#FF232323" CornerRadius="8" Padding="12"
@@ -119,6 +117,55 @@
                     </Grid>
                 </Border>
 
+                <!-- Home / model chooser page -->
+                <Grid x:Name="HomePage" Grid.Column="1" Margin="40,20,40,24">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1040">
+                        <UniformGrid Columns="3">
+                            <Button x:Name="HomeDenseButton" Style="{StaticResource ModelChoiceButtonStyle}"
+                                    Margin="0,0,14,0" Click="HomeDenseInfo_Click">
+                                <StackPanel>
+                                    <TextBlock Text="稠密模型" Style="{StaticResource SectionTitleStyle}"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Qwen3.5-9B" FontSize="20" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="HomeMoeButton" Style="{StaticResource ModelChoiceButtonStyle}"
+                                    Margin="0,0,14,0" Click="HomeMoeInfo_Click">
+                                <StackPanel>
+                                    <TextBlock Text="混合专家模型" Style="{StaticResource SectionTitleStyle}"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Qwen4-35B-A3B" FontSize="20" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="HomeImageButton" Style="{StaticResource ModelChoiceButtonStyle}"
+                                    Click="HomeImageInfo_Click">
+                                <StackPanel>
+                                    <TextBlock Text="图像模型" Style="{StaticResource SectionTitleStyle}"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Qwen Image 2.1" FontSize="20" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                        <CheckBox x:Name="AutoStartCheck" Content="开启自启"
+                                  HorizontalAlignment="Center" Margin="0,32,0,0"/>
+                        <StackPanel x:Name="AutoStartModelsPanel" Visibility="Collapsed"
+                                    Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                            <CheckBox x:Name="AutoDenseCheck" Content="稠密模型（Qwen3.5-9B）"
+                                      Click="AutoDenseCheck_Click"/>
+                            <CheckBox x:Name="AutoMoeCheck" Content="混合专家模型（Qwen4-35B-A3B）"
+                                      Margin="24,0,0,0" Click="AutoMoeCheck_Click"/>
+                            <CheckBox x:Name="AutoImageCheck" Content="图像模型（Qwen Image 2.1）"
+                                      Margin="24,0,0,0" Click="AutoImageCheck_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
                 <!-- Information page -->
                 <Grid x:Name="InfoPage" Grid.Column="1" Margin="26,20,26,16">
                     <Grid.RowDefinitions>
@@ -129,9 +176,15 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                        <TextBlock Text="运行信息" Style="{StaticResource PageTitleStyle}"/>
-                        <TextBlock Text="模型服务、Token 生成速度与资源占用的实时视图。"
+                        <TextBlock Text="稠密模型信息" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="llama.cpp KVMem · 模型服务、Token 生成速度与资源占用的实时视图。"
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Button Content="稠密模型设置" Style="{StaticResource SubtleButtonStyle}"
+                                Click="NavSettings_Click"/>
+                        <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                                Margin="6,0,0,0" Click="NavHome_Click"/>
                     </StackPanel>
 
                     <Grid Grid.Row="1" Margin="0,0,0,14">
@@ -466,9 +519,15 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="设置" Style="{StaticResource PageTitleStyle}"/>
-                        <TextBlock Text="选择模型文件并调整参数；每个选项下方都标注了推荐值、范围和说明。"
+                        <TextBlock Text="稠密模型设置" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="Qwen3.5-9B · 选择模型文件并调整参数；每个选项下方都标注了推荐值、范围和说明。"
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Button Content="返回稠密信息" Style="{StaticResource SubtleButtonStyle}"
+                                Click="NavInfo_Click"/>
+                        <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                                Margin="6,0,0,0" Click="NavHome_Click"/>
                     </StackPanel>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -804,36 +863,6 @@
                                     </StackPanel>
                                 </TabItem>
 
-                                <TabItem Header="启动与托盘">
-                                    <StackPanel Margin="0,14,0,0">
-                                        <UniformGrid Columns="2">
-                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
-                                                <TextBlock Text="开机自启" Style="{StaticResource FieldLabelStyle}"/>
-                                                <CheckBox x:Name="AutoStartCheck" Content="随 Windows 启动 AI 面板"/>
-                                                <TextBlock Text="开启后写入当前用户启动项；登录时默认隐藏到托盘" Style="{StaticResource FieldHintStyle}"/>
-                                            </StackPanel>
-                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
-                                                <TextBlock Text="自动启动语言模型" Style="{StaticResource FieldLabelStyle}"/>
-                                                <CheckBox x:Name="AutoModelCheck" Content="开机自启时启动语言模型"/>
-                                                <TextBlock Text="仅在开机自启开启时生效；关闭开机自启时忽略" Style="{StaticResource FieldHintStyle}"/>
-                                            </StackPanel>
-                                            <StackPanel Style="{StaticResource FieldPanelStyle}">
-                                                <TextBlock Text="自动启动图像模型" Style="{StaticResource FieldLabelStyle}"/>
-                                                <CheckBox x:Name="AutoGatewayCheck" Content="开机自启时启动图像网关"/>
-                                                <TextBlock Text="仅在开机自启开启时生效；ComfyUI 仍按任务按需加载" Style="{StaticResource FieldHintStyle}"/>
-                                            </StackPanel>
-                                        </UniformGrid>
-                                        <TextBlock x:Name="AutoStartStatusText" Text="未开启开机自启"
-                                                   Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
-                                        <Border Style="{StaticResource CardBorderStyle}" Padding="14" Margin="0,14,0,0">
-                                            <StackPanel>
-                                                <TextBlock Text="托盘模式" Style="{StaticResource SectionTitleStyle}"/>
-                                                <TextBlock Text="关闭主窗口时面板隐藏到系统托盘；右键托盘图标可选择显示面板、启动/停止服务或退出。开机自启时面板会直接在托盘中启动。"
-                                                           Style="{StaticResource HintTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
-                                </TabItem>
                             </TabControl>
                         </StackPanel>
                     </ScrollViewer>
@@ -853,6 +882,246 @@
                     </Grid>
                 </Grid>
 
+                <!-- Mixture-of-Experts page -->
+                <Grid x:Name="MoePage" Grid.Column="1" Margin="26,20,26,16"
+                      Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="混合专家模型" Style="{StaticResource PageTitleStyle}"/>
+                            <TextBlock Text="Qwen4-35B-A3B · PolyStrata KVMem；低显存下依靠 CPU / 磁盘专家运行。"
+                                       Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
+                        </StackPanel>
+                        <Button Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Click="NavHome_Click"/>
+                    </Grid>
+                    <TabControl Grid.Row="1" x:Name="MoeTabs" SelectionChanged="MoeTabs_SelectionChanged">
+                        <TabItem Header="信息">
+                            <Grid Margin="0,14,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,14">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="MoeStartButton" Content="启动混合专家"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="StartMoe_Click" MinWidth="132"/>
+                                        <Button x:Name="MoeStopButton" Content="停止混合专家"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Margin="10,0,0,0" Click="StopMoe_Click"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                        <Ellipse x:Name="MoeStatusDot" Width="8" Height="8"
+                                                 Fill="{StaticResource Muted}" Margin="0,0,7,0"
+                                                 VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="MoeStatusText" Text="未运行"
+                                                   Foreground="{StaticResource Muted}"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                                    <StackPanel>
+                                        <UniformGrid Columns="4" Margin="0,0,0,14">
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="服务状态" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="MoeServiceStateText" Text="未运行"
+                                                               Style="{StaticResource MetricValueStyle}" FontSize="14"/>
+                                                    <TextBlock x:Name="MoeEndpointText" Text="127.0.0.1:18210"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="模型" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="MoeModelInfoText" Text="Qwen4-35B-A3B"
+                                                               Style="{StaticResource MetricValueStyle}" FontSize="14"
+                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock Text="PolyStrata · qwen4exp"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="上下文" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="MoeContextInfoText" Text="262144"
+                                                               Style="{StaticResource MetricValueStyle}" FontSize="14"/>
+                                                    <TextBlock x:Name="MoeBudgetInfoText" Text="B 16384 · R 2048"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource MetricCardStyle}">
+                                                <StackPanel>
+                                                    <TextBlock Text="显存 / KV" Style="{StaticResource MetricLabelStyle}"/>
+                                                    <TextBlock x:Name="MoeVramInfoText" Text="6 GB · CPU/磁盘专家"
+                                                               Style="{StaticResource MetricValueStyle}" FontSize="14"
+                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="MoeKvInfoText" Text="q8_0 · Host 4096 MiB"
+                                                               Style="{StaticResource MetricSubStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
+                                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="配置概览" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBlock x:Name="MoeConfigInfoText" Text="尚未读取配置"
+                                                           Style="{StaticResource HintTextStyle}"
+                                                           TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource CardBorderStyle}">
+                                            <StackPanel>
+                                                <TextBlock Text="运行日志" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBox x:Name="MoeLogBox" Style="{StaticResource ReadonlyTextBoxStyle}"
+                                                         Height="220" Margin="0,10,0,0" TextWrapping="Wrap"
+                                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                                                <TextBlock Text="PolyStrata 服务可通过端口状态、配置和日志观察；当前版本信息页以进程和端口为准。"
+                                                           Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="设置">
+                            <Grid Margin="0,14,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                                    <StackPanel>
+                                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="运行时与模型" Style="{StaticResource SectionTitleStyle}"/>
+                                                <TextBlock Text="PolyStrata 根目录内应包含 runtime\python\python.exe、tools\polystrata\server.py、backends\polystrata 和 workers\polystrata。"
+                                                           Style="{StaticResource HintTextStyle}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                <UniformGrid Columns="2" Margin="0,12,0,0">
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="运行时根目录" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeRuntimeBox" Text="C:\AI\KVMem\kvmem-v0.20.poly2"/>
+                                                        <TextBlock Text="推荐 C:\AI\KVMem\kvmem-v0.20.poly2 · PolyStrata 官方包解压目录"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="模型 GGUF" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeModelPathBox" Text="C:\AI\models\Qwen4-35B-A3B\Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf"/>
+                                                        <TextBlock Text="推荐 C:\AI\models\Qwen4-35B-A3B\Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="视觉投影 mmproj（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeMmprojBox" Text="C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf"/>
+                                                        <TextBlock Text="推荐 C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf；仅在配置视觉时需要"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="模型别名" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeAliasBox" Text="Qwen4"/>
+                                                        <TextBlock Text="推荐 Qwen4 · 客户端 /v1/models 中显示的 ID"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="服务与上下文" Style="{StaticResource SectionTitleStyle}"/>
+                                                <UniformGrid Columns="2" Margin="0,12,0,0">
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="GPU UUID" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeGpuBox" Text="GPU-4ea5f6fd-7ccf-9d03-4898-c35bf3f2e810"/>
+                                                        <TextBlock Text="推荐当前显卡 UUID（nvidia-smi --query-gpu=uuid）"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="监听端口" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoePortBox" Text="18210"/>
+                                                        <TextBlock Text="推荐 18210 · 避开 8080 / 8081 / 19488 / 19489"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="上下文 -c" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeContextBox" Text="262144"/>
+                                                        <TextBlock Text="推荐 262144 · Qwen4 支持 256K，实际速度取决于内存与磁盘"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="工作集 B（budget）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeBudgetBox" Text="16384"/>
+                                                        <TextBlock Text="推荐 16384 · 6GB 显存建议保持较低预算"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="生成预留 R（reserve）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeReserveBox" Text="2048"/>
+                                                        <TextBlock Text="推荐 2048 · 预留给单次生成的 token 上限"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="Host 配额（MiB）" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeHostMibBox" Text="4096"/>
+                                                        <TextBlock Text="推荐 4096 · 填 0 表示不使用主机缓存（可能更慢）"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="Prefill 上限" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoePrefillBox" Text="1024"/>
+                                                        <TextBlock Text="推荐 1024 · 应不大于生成预留 R"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="最大输出 token" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeMaxTokensBox" Text="1024"/>
+                                                        <TextBlock Text="推荐 1024 · 6GB 显存下长输出会非常慢；可手动调大"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="KV 类型" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeKvTypeBox" Text="q8_0"/>
+                                                        <TextBlock Text="推荐 q8_0 · 可选 f16 / q8_0 / int8 / int8k / fp8"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="MTP 草稿数" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeMtpBox" Text="3"/>
+                                                        <TextBlock Text="推荐 3 · 可选 0–7；0 表示关闭 MTP"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Style="{StaticResource FieldPanelStyle}">
+                                                        <TextBlock Text="思考模式" Style="{StaticResource FieldLabelStyle}"/>
+                                                        <TextBox x:Name="MoeThinkingBox" Text="off"/>
+                                                        <TextBlock Text="推荐 off · 可选 off / on / default"
+                                                                   Style="{StaticResource FieldHintStyle}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <Grid Grid.Row="1" Margin="0,14,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="保存混合专家设置" Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="SaveMoeSettings_Click" MinWidth="160"/>
+                                        <Button Content="恢复默认" Style="{StaticResource SubtleButtonStyle}"
+                                                Margin="10,0,0,0" Click="ResetMoe_Click"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="MoeSettingsSavedText" Text="保存后重启混合专家服务"
+                                               Style="{StaticResource HintTextStyle}" HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
                 <!-- Gateway page -->
                 <Grid x:Name="GatewayPage" Grid.Column="1" Margin="26,20,26,16"
                       Visibility="Collapsed">
@@ -861,12 +1130,14 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                        <TextBlock Text="图像网关" Style="{StaticResource PageTitleStyle}"/>
+                        <TextBlock Text="图像模型" Style="{StaticResource PageTitleStyle}"/>
                         <TextBlock Text="Qwen Image 2.1 本地生图：查看服务信息、模型配置与运行设置。"
                                    Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/>
                     </StackPanel>
+                    <Button Grid.Row="0" Content="返回主页面" Style="{StaticResource SubtleButtonStyle}"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Click="NavHome_Click"/>
 
-                    <TabControl Grid.Row="1" x:Name="GatewayTabs">
+                    <TabControl Grid.Row="1" x:Name="GatewayTabs" SelectionChanged="GatewayTabs_SelectionChanged">
                         <TabItem Header="信息">
                             <Grid Margin="0,14,0,0">
                                 <Grid.RowDefinitions>

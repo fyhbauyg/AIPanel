@@ -53,4 +53,20 @@ public sealed class PanelSettings
     public bool? AutoStartEnabled { get; set; }
     public bool? AutoStartLanguageModel { get; set; }
     public bool? AutoStartImageModel { get; set; }
+    public string? AutoStartBackend { get; set; }
+    public string? MoeRuntimeRoot { get; set; }
+    public string? MoeModelPath { get; set; }
+    public string? MoeMmprojPath { get; set; }
+    public string? MoeAlias { get; set; }
+    public string? MoeGpu { get; set; }
+    public string? MoePort { get; set; }
+    public string? MoeContext { get; set; }
+    public string? MoeBudget { get; set; }
+    public string? MoeReserve { get; set; }
+    public string? MoeHostMib { get; set; }
+    public string? MoePrefill { get; set; }
+    public string? MoeMaxTokens { get; set; }
+    public string? MoeKvType { get; set; }
+    public string? MoeMtpDrafts { get; set; }
+    public string? MoeThinkingMode { get; set; }
 }

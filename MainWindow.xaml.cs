@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private Process? _modelProcess;
     private Process? _proxyProcess;
     private Process? _gatewayProcess;
+    private Process? _moeProcess;
     private int _activeModelPort = 18213;
     private int _activeProxyPort;
     private DispatcherTimer _statusTimer = null!;
@@ -86,6 +87,8 @@ public partial class MainWindow : Window
     private WinForms.ToolStripMenuItem? _trayStopModelItem;
     private WinForms.ToolStripMenuItem? _trayStartGatewayItem;
     private WinForms.ToolStripMenuItem? _trayStopGatewayItem;
+    private WinForms.ToolStripMenuItem? _trayStartMoeItem;
+    private WinForms.ToolStripMenuItem? _trayStopMoeItem;
     private WinForms.ToolStripMenuItem? _trayExitItem;
     private bool _startupMode;
     private bool _exitRequested;
@@ -126,8 +129,10 @@ public partial class MainWindow : Window
 
     private enum PageView
     {
+        Home,
         Info,
         Settings,
+        Moe,
         Gateway
     }
 
@@ -135,6 +140,7 @@ public partial class MainWindow : Window
     {
         _startupMode = startupMode;
         InitializeComponent();
+        ShowPage(PageView.Home);
         InitCombos();
         LoadConfig();
         LoadGatewayConfig();
@@ -190,14 +196,20 @@ public partial class MainWindow : Window
         HookEvents();
         if (_startupMode)
             HideToTray();
+        else
+            ShowPage(PageView.Home);
         await UpdateStatusAsync();
         await UpdateInfoAsync();
         await UpdateGatewayInfoAsync();
+        UpdateMoeInfoUi();
         if (_startupMode && AutoStartCheck.IsChecked == true)
         {
-            if (AutoModelCheck.IsChecked == true)
+            string backend = GetAutoStartBackend();
+            if (backend == "dense")
                 await StartModelAsync();
-            if (AutoGatewayCheck.IsChecked == true)
+            else if (backend == "moe")
+                await StartMoeAsync();
+            else if (backend == "image")
                 await StartGatewayAsync();
         }
     }
@@ -258,21 +270,85 @@ public partial class MainWindow : Window
 
     // ---------- Navigation ----------
 
-    private void NavInfo_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Info);
+    private void NavHome_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Home);
 
-    private void NavSettings_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Settings);
+    private void NavInfo_Click(object sender, RoutedEventArgs e) => ShowModelTab(info: true);
 
-    private void NavGateway_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Gateway);
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => ShowModelTab(info: false);
+
+    private void ShowModelTab(bool info)
+    {
+        if (MoePage.Visibility == Visibility.Visible)
+        {
+            MoeTabs.SelectedIndex = info ? 0 : 1;
+            UpdateNavSelection();
+            return;
+        }
+        if (GatewayPage.Visibility == Visibility.Visible)
+        {
+            GatewayTabs.SelectedIndex = info ? 0 : 1;
+            UpdateNavSelection();
+            return;
+        }
+        ShowPage(info ? PageView.Info : PageView.Settings);
+    }
+
+    private void UpdateNavSelection()
+    {
+        bool info = InfoPage.Visibility == Visibility.Visible ||
+                    (MoePage.Visibility == Visibility.Visible && MoeTabs.SelectedIndex == 0) ||
+                    (GatewayPage.Visibility == Visibility.Visible && GatewayTabs.SelectedIndex == 0);
+        bool settings = SettingsPage.Visibility == Visibility.Visible ||
+                        (MoePage.Visibility == Visibility.Visible && MoeTabs.SelectedIndex == 1) ||
+                        (GatewayPage.Visibility == Visibility.Visible && GatewayTabs.SelectedIndex == 1);
+        NavInfo.Tag = info ? "active" : null;
+        NavSettings.Tag = settings ? "active" : null;
+    }
 
     private void ShowPage(PageView page)
     {
+        bool home = page == PageView.Home;
+        Sidebar.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = new GridLength(home ? 0 : 220);
+        HomePage.Visibility = page == PageView.Home ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == PageView.Info ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == PageView.Settings ? Visibility.Visible : Visibility.Collapsed;
+        MoePage.Visibility = page == PageView.Moe ? Visibility.Visible : Visibility.Collapsed;
         GatewayPage.Visibility = page == PageView.Gateway ? Visibility.Visible : Visibility.Collapsed;
 
-        NavInfo.Tag = page == PageView.Info ? "active" : null;
-        NavSettings.Tag = page == PageView.Settings ? "active" : null;
-        NavGateway.Tag = page == PageView.Gateway ? "active" : null;
+        UpdateNavSelection();
+    }
+
+    private void HomeDenseInfo_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Info);
+
+    private void HomeDenseSettings_Click(object sender, RoutedEventArgs e) => ShowPage(PageView.Settings);
+
+    private void HomeMoeInfo_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(PageView.Moe);
+        MoeTabs.SelectedIndex = 0;
+        UpdateNavSelection();
+    }
+
+    private void HomeMoeSettings_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(PageView.Moe);
+        MoeTabs.SelectedIndex = 1;
+        UpdateNavSelection();
+    }
+
+    private void HomeImageInfo_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(PageView.Gateway);
+        GatewayTabs.SelectedIndex = 0;
+        UpdateNavSelection();
+    }
+
+    private void HomeImageSettings_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(PageView.Gateway);
+        GatewayTabs.SelectedIndex = 1;
+        UpdateNavSelection();
     }
 
     // ---------- Model selection ----------
@@ -925,10 +1001,6 @@ public partial class MainWindow : Window
 
         AutoStartCheck.Checked += (_, _) => AutoStartCheck_Changed();
         AutoStartCheck.Unchecked += (_, _) => AutoStartCheck_Changed();
-        AutoModelCheck.Checked += (_, _) => AutoStartSubOption_Changed();
-        AutoModelCheck.Unchecked += (_, _) => AutoStartSubOption_Changed();
-        AutoGatewayCheck.Checked += (_, _) => AutoStartSubOption_Changed();
-        AutoGatewayCheck.Unchecked += (_, _) => AutoStartSubOption_Changed();
 
         DualPortCheck.Checked += (_, _) =>
         {
@@ -2100,6 +2172,343 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------- Mixture-of-Experts (PolyStrata) process ----------
+
+    private async void StartMoe_Click(object sender, RoutedEventArgs e)
+    {
+        await StartMoeAsync();
+    }
+
+    private async void StopMoe_Click(object sender, RoutedEventArgs e)
+    {
+        StopMoeCore(refresh: true);
+        await Task.CompletedTask;
+    }
+
+    private int GetMoePort()
+    {
+        if (int.TryParse(MoePortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) && port > 0)
+            return port;
+        return 18210;
+    }
+
+    private async Task StartMoeAsync()
+    {
+        if (IsProcessAlive(_moeProcess))
+        {
+            MessageBox.Show(this, "混合专家模型已经在运行。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string runtimeRoot = CleanPathValue(MoeRuntimeBox.Text);
+        if (runtimeRoot.Length == 0)
+        {
+            MessageBox.Show(this, "请填写 PolyStrata 运行时根目录。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        string python = Path.Combine(runtimeRoot, "runtime", "python", "python.exe");
+        string server = Path.Combine(runtimeRoot, "tools", "polystrata", "server.py");
+        string worker = Path.Combine(runtimeRoot, "workers", "polystrata", "strata-poly.exe");
+        string source = Path.Combine(runtimeRoot, "backends", "polystrata");
+        foreach (var required in new[] { python, server, worker })
+        {
+            if (!File.Exists(required))
+            {
+                MessageBox.Show(this, "PolyStrata 文件不存在：\n" + required, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+        }
+        if (!Directory.Exists(source))
+        {
+            MessageBox.Show(this, "PolyStrata backend 目录不存在：\n" + source, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        string model = CleanPathValue(MoeModelPathBox.Text);
+        if (model.Length == 0 || !File.Exists(model))
+        {
+            MessageBox.Show(this, "混合专家模型文件不存在：\n" + model, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        string alias = MoeAliasBox.Text.Trim();
+        if (alias.Length == 0)
+            alias = "Qwen4";
+        string gpuUuid = MoeGpuBox.Text.Trim();
+        if (gpuUuid.Length == 0)
+        {
+            MessageBox.Show(this, "请填写 GPU UUID。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        bool ReadInt(TextBox box, string label, int min, int max, out int value)
+        {
+            if (!int.TryParse(box.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                MessageBox.Show(this, label + "不是有效数字。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            if (value < min || value > max)
+            {
+                MessageBox.Show(this, $"{label} 范围为 {min}–{max}。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            return true;
+        }
+
+        if (!ReadInt(MoePortBox, "监听端口", 1, 65535, out int port) ||
+            !ReadInt(MoeContextBox, "上下文 -c", 1, 2147483647, out int context) ||
+            !ReadInt(MoeBudgetBox, "工作集 B", 0, 2147483647, out int budget) ||
+            !ReadInt(MoeReserveBox, "生成预留 R", 1, 2147483647, out int reserve) ||
+            !ReadInt(MoeHostMibBox, "Host 配额", 0, 2147483647, out int hostMib) ||
+            !ReadInt(MoePrefillBox, "Prefill 上限", 1, 2147483647, out int prefill) ||
+            !ReadInt(MoeMaxTokensBox, "最大输出 token", 1, 2147483647, out int maxTokens) ||
+            !ReadInt(MoeMtpBox, "MTP 草稿数", 0, 7, out int mtpDrafts))
+        {
+            return;
+        }
+        string kvType = MoeKvTypeBox.Text.Trim().ToLowerInvariant();
+        if (kvType != "f16" && kvType != "q8_0" && kvType != "int8" && kvType != "int8k" && kvType != "fp8")
+        {
+            MessageBox.Show(this, "KV 类型可选 f16 / q8_0 / int8 / int8k / fp8。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        string thinking = MoeThinkingBox.Text.Trim().ToLowerInvariant();
+        if (thinking != "off" && thinking != "on" && thinking != "default")
+        {
+            MessageBox.Show(this, "思考模式可选 off / on / default。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (await PortOpenAsync(port))
+        {
+            MessageBox.Show(this, $"端口 {port} 已被占用。请先停止现有服务或修改端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveConfig();
+        MoeLogBox.Text = "";
+        AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 启动混合专家模型：{Path.GetFileName(model)}");
+        AppendMoeLog("运行时：" + runtimeRoot);
+        AppendMoeLog($"端口 {port} · Context {context} · B {budget} · R {reserve} · Host {hostMib} MiB");
+
+        string mmproj = CleanPathValue(MoeMmprojBox.Text);
+        string visionWorker = Path.Combine(runtimeRoot, "workers", "polystrata", "strata-vision.exe");
+        bool useVision = mmproj.Length > 0 && File.Exists(mmproj) && File.Exists(visionWorker);
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = python,
+            WorkingDirectory = runtimeRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        psi.ArgumentList.Add("-u");
+        psi.ArgumentList.Add(server);
+        psi.ArgumentList.Add("--source");
+        psi.ArgumentList.Add(source);
+        psi.ArgumentList.Add("--worker");
+        psi.ArgumentList.Add(worker);
+        psi.ArgumentList.Add("--model");
+        psi.ArgumentList.Add(model);
+        psi.ArgumentList.Add("--model-alias");
+        psi.ArgumentList.Add(alias);
+        psi.ArgumentList.Add("--gpu");
+        psi.ArgumentList.Add(gpuUuid);
+        psi.ArgumentList.Add("--host");
+        psi.ArgumentList.Add("127.0.0.1");
+        psi.ArgumentList.Add("--port");
+        psi.ArgumentList.Add(port.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--context");
+        psi.ArgumentList.Add(context.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--budget");
+        psi.ArgumentList.Add(budget.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--reserve");
+        psi.ArgumentList.Add(reserve.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--host-mib");
+        psi.ArgumentList.Add(hostMib.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--prefill");
+        psi.ArgumentList.Add(prefill.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--max-tokens");
+        psi.ArgumentList.Add(maxTokens.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--kv-type");
+        psi.ArgumentList.Add(kvType);
+        psi.ArgumentList.Add("--mtp-drafts");
+        psi.ArgumentList.Add(mtpDrafts.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--thinking-mode");
+        psi.ArgumentList.Add(thinking);
+        if (useVision)
+        {
+            psi.ArgumentList.Add("--vision-worker");
+            psi.ArgumentList.Add(visionWorker);
+            psi.ArgumentList.Add("--mmproj");
+            psi.ArgumentList.Add(mmproj);
+            psi.ArgumentList.Add("--vision-device");
+            psi.ArgumentList.Add("cpu");
+        }
+        else if (mmproj.Length > 0)
+        {
+            AppendMoeLog("未启用视觉：mmproj 或 strata-vision.exe 不存在；仅启动文本专家模型。");
+        }
+
+        var process = new Process
+        {
+            StartInfo = psi,
+            EnableRaisingEvents = true
+        };
+        process.OutputDataReceived += (_, e) => AppendMoeLog(e.Data);
+        process.ErrorDataReceived += (_, e) => AppendMoeLog(e.Data);
+        process.Exited += (_, _) =>
+        {
+            AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 混合专家进程已退出（代码 {TryGetExitCode(process)}）");
+            if (ReferenceEquals(_moeProcess, process))
+                _moeProcess = null;
+            if (!_closing)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_closing)
+                        return;
+                    _ = UpdateStatusAsync();
+                    UpdateMoeInfoUi();
+                }));
+            }
+        };
+
+        _moeProcess = process;
+        try
+        {
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+        catch (Exception ex)
+        {
+            _moeProcess = null;
+            try { process.Dispose(); } catch { }
+            AppendMoeLog("启动失败：" + ex.Message);
+            MessageBox.Show(this, "启动混合专家模型失败：\n" + ex.Message, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 已启动，PID {process.Id}");
+        ShowPage(PageView.Moe);
+        MoeTabs.SelectedIndex = 0;
+        await UpdateStatusAsync();
+        UpdateMoeInfoUi();
+    }
+
+    private void StopMoeCore(bool refresh)
+    {
+        int port = GetMoePort();
+        var process = _moeProcess;
+        _moeProcess = null;
+        if (process != null)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+            }
+        }
+        KillPort(port);
+        if (refresh && !_closing)
+        {
+            AppendMoeLog($"[{DateTime.Now:HH:mm:ss}] 已请求停止混合专家模型");
+            _ = UpdateStatusAsync();
+            UpdateMoeInfoUi();
+        }
+    }
+
+    private void SaveMoeSettings_Click(object sender, RoutedEventArgs e)
+    {
+        SaveConfig();
+        UpdateMoeInfoUi();
+        MoeSettingsSavedText.Text = "已保存混合专家设置；请重启混合专家服务";
+    }
+
+    private void ResetMoe_Click(object sender, RoutedEventArgs e)
+    {
+        MoeRuntimeBox.Text = @"C:\AI\KVMem\kvmem-v0.20.poly2";
+        MoeModelPathBox.Text = @"C:\AI\models\Qwen4-35B-A3B\Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf";
+        MoeMmprojBox.Text = @"C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf";
+        MoeAliasBox.Text = "Qwen4";
+        MoeGpuBox.Text = "GPU-4ea5f6fd-7ccf-9d03-4898-c35bf3f2e810";
+        MoePortBox.Text = "18210";
+        MoeContextBox.Text = "262144";
+        MoeBudgetBox.Text = "16384";
+        MoeReserveBox.Text = "2048";
+        MoeHostMibBox.Text = "4096";
+        MoePrefillBox.Text = "1024";
+        MoeMaxTokensBox.Text = "1024";
+        MoeKvTypeBox.Text = "q8_0";
+        MoeMtpBox.Text = "3";
+        MoeThinkingBox.Text = "off";
+        UpdateMoeInfoUi();
+        SaveConfig();
+        MoeSettingsSavedText.Text = "已恢复默认混合专家设置";
+    }
+
+    private void MoeTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loaded)
+            return;
+        if (_loaded && MoeTabs.SelectedIndex == 1)
+            UpdateMoeInfoUi();
+        UpdateNavSelection();
+    }
+
+    private void GatewayTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loaded)
+            return;
+        UpdateNavSelection();
+    }
+
+    private void AppendMoeLog(string? line)
+    {
+        if (string.IsNullOrEmpty(line))
+            return;
+        if (!Dispatcher.HasShutdownStarted)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_closing)
+                    return;
+                if (MoeLogBox.Text.Length > 160000)
+                    MoeLogBox.Text = MoeLogBox.Text[^80000..];
+                MoeLogBox.AppendText(line + Environment.NewLine);
+                MoeLogBox.ScrollToEnd();
+            }));
+        }
+    }
+
+    private void UpdateMoeInfoUi()
+    {
+        if (MoeEndpointText == null)
+            return;
+        int port = GetMoePort();
+        string model = CleanPathValue(MoeModelPathBox.Text);
+        string mmproj = CleanPathValue(MoeMmprojBox.Text);
+        MoeEndpointText.Text = $"127.0.0.1:{port}";
+        MoeModelInfoText.Text = model.Length > 0 ? Path.GetFileName(model) : "Qwen4-35B-A3B";
+        MoeContextInfoText.Text = MoeContextBox.Text.Trim();
+        MoeBudgetInfoText.Text = $"B {MoeBudgetBox.Text.Trim()} · R {MoeReserveBox.Text.Trim()}";
+        MoeKvInfoText.Text = $"{MoeKvTypeBox.Text.Trim()} · Host {MoeHostMibBox.Text.Trim()} MiB";
+        MoeConfigInfoText.Text =
+            $"模型：{model}\n" +
+            $"视觉投影：{(mmproj.Length > 0 ? mmproj : "未配置")}\n" +
+            $"别名：{(MoeAliasBox.Text.Trim().Length > 0 ? MoeAliasBox.Text.Trim() : "Qwen4")} · 端口：{port} · GPU：{MoeGpuBox.Text.Trim()}\n" +
+            $"上下文：{MoeContextBox.Text.Trim()} · 工作集 B：{MoeBudgetBox.Text.Trim()} · 生成预留 R：{MoeReserveBox.Text.Trim()} · Host：{MoeHostMibBox.Text.Trim()} MiB\n" +
+            $"Prefill：{MoePrefillBox.Text.Trim()} · 最大输出：{MoeMaxTokensBox.Text.Trim()} · KV：{MoeKvTypeBox.Text.Trim()} · MTP：{MoeMtpBox.Text.Trim()} · 思考：{MoeThinkingBox.Text.Trim()}";
+        bool running = IsProcessAlive(_moeProcess);
+        MoeStartButton.IsEnabled = !running;
+        MoeStopButton.IsEnabled = running;
+    }
+
     // ---------- Status and process/port helpers ----------
 
     private async void StatusTimer_Tick(object? sender, EventArgs e)
@@ -2127,20 +2536,24 @@ public partial class MainWindow : Window
 
         bool modelProc = IsProcessAlive(_modelProcess);
         bool gwProc = IsProcessAlive(_gatewayProcess);
+        bool moeProc = IsProcessAlive(_moeProcess);
         bool dualPort = DualPortCheck.IsChecked == true;
         int modelPort = modelProc ? _activeModelPort : GetUiWorkerPort();
         int proxyPort = modelProc && _activeProxyPort > 0 ? _activeProxyPort : (dualPort ? GetUiProxyPort() : 0);
+        int moePort = GetMoePort();
 
         var modelTask = PortOpenAsync(modelPort);
         var gwTask = PortOpenAsync(GatewayPort);
         var comfyTask = PortOpenAsync(ComfyPort);
         var proxyTask = proxyPort > 0 ? PortOpenAsync(proxyPort) : Task.FromResult(false);
-        await Task.WhenAll(modelTask, gwTask, comfyTask, proxyTask);
+        var moeTask = PortOpenAsync(moePort);
+        await Task.WhenAll(modelTask, gwTask, comfyTask, proxyTask, moeTask);
 
         bool modelPortOpen = modelTask.Result;
         bool gwPortOpen = gwTask.Result;
         bool comfyOpen = comfyTask.Result;
         bool proxyOpen = proxyTask.Result;
+        bool moeOpen = moeTask.Result;
 
         bool modelRunning = modelProc || modelPortOpen;
         bool modelStarting = modelProc && !modelPortOpen;
@@ -2172,7 +2585,19 @@ public partial class MainWindow : Window
         SideGwText.Foreground = LookupBrush(gwRunning ? "TextSecondary" : "Muted");
         SetDot(GwStatusDot, gwRunning, gwStarting);
         SetDot(SideGwDot, gwRunning, gwStarting);
-        UpdateTrayStatus(modelRunning, modelStarting, gwRunning, gwStarting);
+
+        bool moeRunning = moeProc || moeOpen;
+        bool moeStarting = moeProc && !moeOpen;
+        string moeShort = moeStarting ? "启动中…" : moeRunning ? "运行中" : "未运行";
+        MoeStatusText.Text = moeShort;
+        MoeServiceStateText.Text = moeShort;
+        MoeStatusText.Foreground = LookupBrush(moeRunning ? "TextSecondary" : "Muted");
+        MoeServiceStateText.Foreground = LookupBrush(moeRunning ? "TextSecondary" : "Muted");
+        SetDot(MoeStatusDot, moeRunning, moeStarting);
+        MoeStartButton.IsEnabled = !moeRunning;
+        MoeStopButton.IsEnabled = moeRunning;
+
+        UpdateTrayStatus(modelRunning, modelStarting, gwRunning, gwStarting, moeRunning, moeStarting);
     }
 
     // ---------- Information page ----------
@@ -2811,10 +3236,28 @@ public partial class MainWindow : Window
             SetText(ReasoningBudgetBox, settings.ReasoningBudget);
             SetText(ReasoningMsgBox, settings.ReasoningMsg);
             SetText(ExtraArgsBox, settings.ExtraArgs);
-            if (settings.AutoStartLanguageModel.HasValue)
-                AutoModelCheck.IsChecked = settings.AutoStartLanguageModel.Value;
-            if (settings.AutoStartImageModel.HasValue)
-                AutoGatewayCheck.IsChecked = settings.AutoStartImageModel.Value;
+            SetText(MoeRuntimeBox, settings.MoeRuntimeRoot);
+            SetText(MoeModelPathBox, settings.MoeModelPath);
+            SetText(MoeMmprojBox, settings.MoeMmprojPath);
+            SetText(MoeAliasBox, settings.MoeAlias);
+            SetText(MoeGpuBox, settings.MoeGpu);
+            SetText(MoePortBox, settings.MoePort);
+            SetText(MoeContextBox, settings.MoeContext);
+            SetText(MoeBudgetBox, settings.MoeBudget);
+            SetText(MoeReserveBox, settings.MoeReserve);
+            SetText(MoeHostMibBox, settings.MoeHostMib);
+            SetText(MoePrefillBox, settings.MoePrefill);
+            SetText(MoeMaxTokensBox, settings.MoeMaxTokens);
+            SetText(MoeKvTypeBox, settings.MoeKvType);
+            SetText(MoeMtpBox, settings.MoeMtpDrafts);
+            SetText(MoeThinkingBox, settings.MoeThinkingMode);
+            if (!string.IsNullOrWhiteSpace(settings.AutoStartBackend))
+                SetAutoStartBackend(settings.AutoStartBackend);
+            else if (settings.AutoStartImageModel == true)
+                SetAutoStartBackend("image");
+            else
+                SetAutoStartBackend("dense");
+            UpdateMoeInfoUi();
         }
         catch
         {
@@ -2876,8 +3319,24 @@ public partial class MainWindow : Window
                 ReasoningMsg = ReasoningMsgBox.Text.Trim(),
                 ExtraArgs = ExtraArgsBox.Text,
                 AutoStartEnabled = AutoStartCheck.IsChecked == true,
-                AutoStartLanguageModel = AutoModelCheck.IsChecked == true,
-                AutoStartImageModel = AutoGatewayCheck.IsChecked == true
+                AutoStartBackend = GetAutoStartBackend(),
+                AutoStartLanguageModel = GetAutoStartBackend() == "dense",
+                AutoStartImageModel = GetAutoStartBackend() == "image",
+                MoeRuntimeRoot = CleanPathValue(MoeRuntimeBox.Text),
+                MoeModelPath = CleanPathValue(MoeModelPathBox.Text),
+                MoeMmprojPath = CleanPathValue(MoeMmprojBox.Text),
+                MoeAlias = MoeAliasBox.Text.Trim(),
+                MoeGpu = MoeGpuBox.Text.Trim(),
+                MoePort = MoePortBox.Text.Trim(),
+                MoeContext = MoeContextBox.Text.Trim(),
+                MoeBudget = MoeBudgetBox.Text.Trim(),
+                MoeReserve = MoeReserveBox.Text.Trim(),
+                MoeHostMib = MoeHostMibBox.Text.Trim(),
+                MoePrefill = MoePrefillBox.Text.Trim(),
+                MoeMaxTokens = MoeMaxTokensBox.Text.Trim(),
+                MoeKvType = MoeKvTypeBox.Text.Trim(),
+                MoeMtpDrafts = MoeMtpBox.Text.Trim(),
+                MoeThinkingMode = MoeThinkingBox.Text.Trim()
             };
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(ConfigPath, json, new UTF8Encoding(false));
@@ -2965,7 +3424,6 @@ public partial class MainWindow : Window
             AutoStartCheck.IsChecked = !enabled;
             _suppressAutoStartEvents = false;
             UpdateAutoStartUi();
-            AutoStartStatusText.Text = "设置失败：无法写入当前用户启动项";
             MessageBox.Show(this, "无法修改开机自启设置。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -2973,22 +3431,55 @@ public partial class MainWindow : Window
         SaveConfig();
     }
 
-    private void AutoStartSubOption_Changed()
+    private string GetAutoStartBackend()
     {
-        if (_suppressAutoStartEvents)
+        if (AutoMoeCheck.IsChecked == true)
+            return "moe";
+        if (AutoImageCheck.IsChecked == true)
+            return "image";
+        return "dense";
+    }
+
+    private void SetAutoStartBackend(string? backend)
+    {
+        string value = (backend ?? "").Trim().ToLowerInvariant();
+        AutoDenseCheck.IsChecked = value == "dense";
+        AutoMoeCheck.IsChecked = value == "moe";
+        AutoImageCheck.IsChecked = value == "image";
+        if (AutoDenseCheck.IsChecked != true && AutoMoeCheck.IsChecked != true && AutoImageCheck.IsChecked != true)
+            AutoDenseCheck.IsChecked = true;
+    }
+
+    private void AutoDenseCheck_Click(object sender, RoutedEventArgs e) => SelectAutoStartBackend("dense");
+
+    private void AutoMoeCheck_Click(object sender, RoutedEventArgs e) => SelectAutoStartBackend("moe");
+
+    private void AutoImageCheck_Click(object sender, RoutedEventArgs e) => SelectAutoStartBackend("image");
+
+    private void SelectAutoStartBackend(string backend)
+    {
+        if (AutoStartCheck.IsChecked != true)
+        {
+            UpdateAutoStartUi();
             return;
-        if (AutoStartCheck.IsChecked == true)
-            SaveConfig();
+        }
+        SetAutoStartBackend(backend);
+        UpdateAutoStartUi();
+        SaveConfig();
     }
 
     private void UpdateAutoStartUi()
     {
         bool enabled = AutoStartCheck.IsChecked == true;
-        AutoModelCheck.IsEnabled = enabled;
-        AutoGatewayCheck.IsEnabled = enabled;
-        AutoStartStatusText.Text = enabled
-            ? "已开启：Windows 登录后将在托盘中启动面板"
-            : "未开启：自动启动语言模型和图像模型选项已忽略";
+        AutoStartModelsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        AutoDenseCheck.IsEnabled = enabled;
+        AutoMoeCheck.IsEnabled = enabled;
+        AutoImageCheck.IsEnabled = enabled;
+        if (enabled)
+        {
+            if (AutoDenseCheck.IsChecked != true && AutoMoeCheck.IsChecked != true && AutoImageCheck.IsChecked != true)
+                AutoDenseCheck.IsChecked = true;
+        }
     }
 
     private void InitializeTrayIcon()
@@ -3023,6 +3514,11 @@ public partial class MainWindow : Window
             _trayStopGatewayItem = new WinForms.ToolStripMenuItem("停止图像网关");
             _trayStopGatewayItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => StopGatewayCore(refresh: true)));
 
+            _trayStartMoeItem = new WinForms.ToolStripMenuItem("启动混合专家");
+            _trayStartMoeItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(async () => await StartMoeAsync()));
+            _trayStopMoeItem = new WinForms.ToolStripMenuItem("停止混合专家");
+            _trayStopMoeItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => StopMoeCore(refresh: true)));
+
             _trayExitItem = new WinForms.ToolStripMenuItem("退出 AI 面板");
             _trayExitItem.Click += (_, _) => Dispatcher.Invoke(ExitFromTray);
 
@@ -3033,6 +3529,9 @@ public partial class MainWindow : Window
             _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
             _trayMenu.Items.Add(_trayStartGatewayItem);
             _trayMenu.Items.Add(_trayStopGatewayItem);
+            _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
+            _trayMenu.Items.Add(_trayStartMoeItem);
+            _trayMenu.Items.Add(_trayStopMoeItem);
             _trayMenu.Items.Add(new WinForms.ToolStripSeparator());
             _trayMenu.Items.Add(_trayExitItem);
 
@@ -3059,6 +3558,29 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
+        ShowCurrentRunningModelInfo();
+    }
+
+    private void ShowCurrentRunningModelInfo()
+    {
+        if (IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess))
+        {
+            ShowPage(PageView.Info);
+        }
+        else if (IsProcessAlive(_moeProcess))
+        {
+            ShowPage(PageView.Moe);
+            MoeTabs.SelectedIndex = 0;
+        }
+        else if (IsProcessAlive(_gatewayProcess))
+        {
+            ShowPage(PageView.Gateway);
+            GatewayTabs.SelectedIndex = 0;
+        }
+        else
+        {
+            ShowPage(PageView.Home);
+        }
     }
 
     private void HideToTray()
@@ -3084,13 +3606,15 @@ public partial class MainWindow : Window
         Close();
     }
 
-    private void UpdateTrayStatus(bool modelRunning, bool modelStarting, bool gwRunning, bool gwStarting)
+    private void UpdateTrayStatus(bool modelRunning, bool modelStarting, bool gwRunning, bool gwStarting,
+                                  bool moeRunning = false, bool moeStarting = false)
     {
         if (_trayIcon != null)
         {
             string model = modelStarting ? "启动中" : modelRunning ? "运行中" : "未运行";
+            string moe = moeStarting ? "启动中" : moeRunning ? "运行中" : "未运行";
             string gateway = gwStarting ? "启动中" : gwRunning ? "运行中" : "未运行";
-            string text = $"AI 面板 · 语言模型{model} · 图像网关{gateway}";
+            string text = $"AI 面板 · 稠密{model} · 混合专家{moe} · 图像{gateway}";
             _trayIcon.Text = text.Length > 63 ? text[..63] : text;
         }
         if (_trayStartModelItem != null)
@@ -3101,6 +3625,10 @@ public partial class MainWindow : Window
             _trayStartGatewayItem.Enabled = !gwRunning && !gwStarting;
         if (_trayStopGatewayItem != null)
             _trayStopGatewayItem.Enabled = gwRunning || gwStarting;
+        if (_trayStartMoeItem != null)
+            _trayStartMoeItem.Enabled = !moeRunning && !moeStarting;
+        if (_trayStopMoeItem != null)
+            _trayStopMoeItem.Enabled = moeRunning || moeStarting;
     }
 
     // ---------- Closing ----------
@@ -3121,7 +3649,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        bool hasOwnedService = IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess) || IsProcessAlive(_gatewayProcess);
+        bool hasOwnedService = IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess) ||
+                               IsProcessAlive(_gatewayProcess) || IsProcessAlive(_moeProcess);
         if (hasOwnedService)
         {
             var result = MessageBox.Show(this,
@@ -3141,6 +3670,7 @@ public partial class MainWindow : Window
         _infoTimer.Stop();
         StopModelCore(refresh: false);
         StopGatewayCore(refresh: false);
+        StopMoeCore(refresh: false);
         base.OnClosing(e);
     }
 

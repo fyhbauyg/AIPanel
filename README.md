@@ -1,8 +1,8 @@
 # AIPanel
 
-面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，用于管理 KVMem / llama.cpp 模型服务、查看实时 Token 速度与资源占用，并管理 Qwen Image 2.1 图像网关。
+面向 Windows 的本地 AI 面板：深色 Fluent/WPF 界面，统一管理稠密模型、混合专家模型与图像模型，三选一进入各自的信息页和设置页。
 
-> 版本：2.5.4  
+> 版本：2.6.0  
 > 平台：Windows 10/11 x64  
 > 界面：WPF / Fluent 深色主题
 
@@ -10,17 +10,17 @@
 
 ## 界面预览
 
-信息页：服务状态、Token 生成速度曲线、Prompt 预填充速度曲线、GPU/内存、KVMem 缓存。
+模型主页：三选一入口，同时提供「开启自启」及三选一开机自启模型设置。
+
+![模型主页](docs/home-page.png)
+
+稠密模型信息页：服务状态、Token 生成速度曲线、Prompt 预填充速度曲线、GPU/内存、KVMem 缓存。
 
 ![信息页](docs/info-page.png)
 
 设置页：每个参数都有推荐值、范围和说明。
 
 ![设置页](docs/settings-page.png)
-
-启动与托盘页：开机自启、自动启动语言模型、自动启动图像模型。
-
-![启动与托盘](docs/tray-settings.png)
 
 图像网关信息页：
 
@@ -31,6 +31,31 @@
 ![图像网关设置页](docs/gateway-settings.png)
 
 ## 功能
+
+### 三模型切换
+
+- 打开软件默认进入模型主页，三选一：稠密模型、混合专家模型、图像模型
+- 每个模型都有独立的信息页和设置页
+- 首页只显示三个模型选择和「开启自启」，侧栏和其他选项全部隐藏
+- 进入模型页后，侧栏只显示「信息」和「设置」，隐藏另外两个模型
+- 稠密模型：Qwen3.5-9B + llama.cpp KVMem
+- 混合专家模型：Qwen4-35B-A3B + PolyStrata KVMem，监听 18210
+- 图像模型：Qwen Image 2.1 + ComfyUI 图像网关
+- 各模型页都提供「返回主页面」按钮
+- 主页设置「开启自启」：
+  - 关闭时，三个开机自启模型选项隐藏且被忽略
+  - 开启后显示稠密 / 混合专家 / 图像三个选项，只能选择一个
+  - Windows 登录后只启动所选的那一个模型
+- 从托盘打开面板时，自动跳到当前运行模型的信息页；没有模型运行则显示主页
+
+### 混合专家模型（PolyStrata）
+
+- 独立信息页：服务状态、端口、模型别名、上下文、工作集 B、生成预留 R、Host 配额、KV 类型、MTP、思考模式和运行日志
+- 独立设置页：PolyStrata 运行时根目录、Qwen4 GGUF、mmproj、模型别名、GPU UUID、端口、上下文、预算、预留、Host 配额、Prefill、最大输出、KV 类型、MTP、思考模式
+- 默认运行时：`C:\AI\KVMem\kvmem-v0.20.poly2`
+- 默认模型：`C:\AI\models\Qwen4-35B-A3B\Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf`
+- 默认视觉投影：`C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf`
+- 在 6GB 显存机器上主要依靠 CPU / 磁盘专家运行，速度会比稠密模型慢
 
 ### 模型信息页
 
@@ -78,14 +103,13 @@
 - 关闭主窗口时默认隐藏到系统托盘，不退出服务
 - 托盘图标右键菜单：
   - 显示 AI 面板
-  - 启动 / 停止语言模型
-  - 启动 / 停止图像网关
+  - 启动 / 停止稠密模型
+  - 启动 / 停止混合专家模型
+  - 启动 / 停止图像模型
   - 退出 AI 面板
-- 设置页「启动与托盘」提供三个开关：
-  - 开机自启
-  - 自动启动语言模型
-  - 自动启动图像模型
-- 开机自启关闭时，后两个开关自动变灰并忽略
+- 主页「开机自启设置」提供「开启自启」开关；关闭时三个开机自启模型选项隐藏并忽略，开启后显示稠密 / 混合专家 / 图像三选一
+- 三个开机自启模型选项只能选择一个；Windows 登录时只启动所选的那一个
+- 每次从托盘打开面板，都会显示当前运行模型的信息页；没有模型运行则显示主页
 - 开机自启写入当前用户的 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，启动时隐藏到托盘
 
 ### 图像网关
@@ -117,7 +141,10 @@ C:\AI\ai_panel.settings.json
 
 C:\AI\KVMem\workers\llamacpp\llama-kvmem-server.exe
 C:\AI\KVMem\qwen_nothink_proxy.py
+C:\AI\KVMem\kvmem-v0.20.poly2\tools\polystrata\server.py
+C:\AI\KVMem\kvmem-v0.20.poly2\workers\polystrata\strata-poly.exe
 C:\AI\models\<model>\*.gguf
+C:\AI\models\Qwen4-35B-A3B\*.gguf
 
 C:\AI\CreativeModels\qwen_gateway.py
 C:\AI\CreativeModels\qwen_workflow.py
@@ -152,6 +179,7 @@ ConfigPath
 ### 模型运行依赖
 
 - KVMem llama.cpp worker（可执行文件位于 `C:\AI\KVMem\workers\llamacpp\llama-kvmem-server.exe`）
+- KVMem PolyStrata 运行时（`C:\AI\KVMem\kvmem-v0.20.poly2`）
 - GGUF 模型文件
 - 可选 `mmproj-*.gguf`
 - Python 3（双端口模式下的不思考代理脚本需要）
