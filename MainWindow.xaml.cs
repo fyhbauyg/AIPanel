@@ -1216,6 +1216,75 @@ public partial class MainWindow : Window
         await StartModelAsync();
     }
 
+    /// <summary>最多允许一个模型运行：启动目标模型前停止另外两个模型及其端口。</summary>
+    private async Task<bool> StopOtherModelsAsync(string keep)
+    {
+        if (keep != "dense")
+        {
+            StopModelCore(refresh: false);
+            KillPort(GetUiWorkerPort());
+            int proxyPort = GetUiProxyPort();
+            if (proxyPort > 0)
+                KillPort(proxyPort);
+        }
+        if (keep != "moe")
+        {
+            StopMoeCore(refresh: false);
+            KillPort(GetMoePort());
+        }
+        if (keep != "image")
+        {
+            StopGatewayCore(refresh: false);
+        }
+
+        var ports = new List<int>();
+        if (keep != "dense")
+        {
+            ports.Add(GetUiWorkerPort());
+            int proxyPort = GetUiProxyPort();
+            if (proxyPort > 0)
+                ports.Add(proxyPort);
+        }
+        if (keep != "moe")
+            ports.Add(GetMoePort());
+        if (keep != "image")
+        {
+            ports.Add(GatewayPort);
+            ports.Add(ComfyPort);
+        }
+
+        await Task.Delay(400);
+        bool closed = await WaitPortsClosedAsync(ports, 20000);
+        if (!_closing)
+        {
+            _ = UpdateStatusAsync();
+            UpdateMoeInfoUi();
+        }
+        return closed;
+    }
+
+    private async Task<bool> WaitPortsClosedAsync(IEnumerable<int> ports, int timeoutMs)
+    {
+        int[] unique = ports.Where(p => p > 0).Distinct().ToArray();
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            bool anyOpen = false;
+            foreach (int port in unique)
+            {
+                if (await PortOpenAsync(port, 100))
+                {
+                    anyOpen = true;
+                    break;
+                }
+            }
+            if (!anyOpen)
+                return true;
+            await Task.Delay(200);
+        }
+        return false;
+    }
+
     private async Task StartModelAsync()
     {
         if (IsProcessAlive(_modelProcess))
@@ -1274,6 +1343,11 @@ public partial class MainWindow : Window
                 MessageBox.Show(this, "不思考代理脚本不存在：\n" + ProxyScriptPath, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
+            if (!await StopOtherModelsAsync("dense"))
+            {
+                MessageBox.Show(this, "其他模型端口尚未释放，无法切换到稠密模型。请稍后重试。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (await PortOpenAsync(port))
             {
                 MessageBox.Show(this, $"思考端口 {port} 已被占用。请先停止现有服务或修改端口。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1290,6 +1364,11 @@ public partial class MainWindow : Window
             if (!int.TryParse(PortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
             {
                 MessageBox.Show(this, "端口不是有效数字。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (!await StopOtherModelsAsync("dense"))
+            {
+                MessageBox.Show(this, "其他模型端口尚未释放，无法切换到稠密模型。请稍后重试。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             if (await PortOpenAsync(port))
@@ -2062,6 +2141,11 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "图像网关文件不存在：\n" + gatewayPython + "\n" + GatewayPy, "AI 面板", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
+        if (!await StopOtherModelsAsync("image"))
+        {
+            MessageBox.Show(this, "其他模型端口尚未释放，无法切换到图像模型。请稍后重试。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (await PortOpenAsync(GatewayPort))
         {
             MessageBox.Show(this, $"端口 {GatewayPort} 已被占用。请先停止现有网关。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -2189,7 +2273,7 @@ public partial class MainWindow : Window
     {
         if (int.TryParse(MoePortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) && port > 0)
             return port;
-        return 18210;
+        return 8080;
     }
 
     private async Task StartMoeAsync()
@@ -2276,6 +2360,11 @@ public partial class MainWindow : Window
         if (thinking != "off" && thinking != "on" && thinking != "default")
         {
             MessageBox.Show(this, "思考模式可选 off / on / default。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!await StopOtherModelsAsync("moe"))
+        {
+            MessageBox.Show(this, "其他模型端口尚未释放，无法切换到混合专家模型。请稍后重试。", "AI 面板", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (await PortOpenAsync(port))
@@ -2437,7 +2526,7 @@ public partial class MainWindow : Window
         MoeMmprojBox.Text = @"C:\AI\models\Qwen4-35B-A3B\mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf";
         MoeAliasBox.Text = "Qwen4";
         MoeGpuBox.Text = "GPU-4ea5f6fd-7ccf-9d03-4898-c35bf3f2e810";
-        MoePortBox.Text = "18210";
+        MoePortBox.Text = "8080";
         MoeContextBox.Text = "262144";
         MoeBudgetBox.Text = "16384";
         MoeReserveBox.Text = "2048";
@@ -3242,6 +3331,8 @@ public partial class MainWindow : Window
             SetText(MoeAliasBox, settings.MoeAlias);
             SetText(MoeGpuBox, settings.MoeGpu);
             SetText(MoePortBox, settings.MoePort);
+            if (MoePortBox.Text.Trim() == "18210")
+                MoePortBox.Text = "8080";
             SetText(MoeContextBox, settings.MoeContext);
             SetText(MoeBudgetBox, settings.MoeBudget);
             SetText(MoeReserveBox, settings.MoeReserve);

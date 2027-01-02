@@ -929,7 +929,7 @@
                                                     <TextBlock Text="服务状态" Style="{StaticResource MetricLabelStyle}"/>
                                                     <TextBlock x:Name="MoeServiceStateText" Text="未运行"
                                                                Style="{StaticResource MetricValueStyle}" FontSize="14"/>
-                                                    <TextBlock x:Name="MoeEndpointText" Text="127.0.0.1:18210"
+                                                    <TextBlock x:Name="MoeEndpointText" Text="127.0.0.1:8080"
                                                                Style="{StaticResource MetricSubStyle}"/>
                                                 </StackPanel>
                                             </Border>
@@ -1039,8 +1039,8 @@
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
                                                         <TextBlock Text="监听端口" Style="{StaticResource FieldLabelStyle}"/>
-                                                        <TextBox x:Name="MoePortBox" Text="18210"/>
-                                                        <TextBlock Text="推荐 18210 · 避开 8080 / 8081 / 19488 / 19489"
+                                                        <TextBox x:Name="MoePortBox" Text="8080"/>
+                                                        <TextBlock Text="推荐 8080 · 与稠密模型互斥，启动时会先停止其他模型"
                                                                    Style="{StaticResource FieldHintStyle}"/>
                                                     </StackPanel>
                                                     <StackPanel Style="{StaticResource FieldPanelStyle}">
