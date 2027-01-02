@@ -2721,6 +2721,7 @@ public partial class MainWindow : Window
         bool comfyOpen = comfyTask.Result;
         bool proxyOpen = proxyTask.Result;
         bool moeOpen = moeTask.Result;
+        bool moeServiceOpen = moeOpen && await IsMoeServiceAsync(moePort);
 
         bool modelRunning = modelProc || modelPortOpen;
         bool modelStarting = modelProc && !modelPortOpen;
@@ -2737,6 +2738,7 @@ public partial class MainWindow : Window
         SetDot(SideModelDot, modelRunning, modelStarting);
         StartModelButton.IsEnabled = !(modelRunning || modelStarting);
         StopModelButton.IsEnabled = modelRunning || modelStarting;
+        StartModelButton.Content = modelStarting ? "启动中…" : modelRunning ? "正在运行" : "启动模型";
 
         bool gwRunning = gwProc || gwPortOpen;
         bool gwStarting = gwProc && !gwPortOpen;
@@ -2756,8 +2758,9 @@ public partial class MainWindow : Window
         SetDot(SideGwDot, gwRunning, gwStarting);
         StartGatewayButton.IsEnabled = !(gwRunning || gwStarting);
         StopGatewayButton.IsEnabled = gwRunning || gwStarting;
+        StartGatewayButton.Content = gwStarting ? "启动中…" : gwRunning ? "正在运行" : "启动图像网关";
 
-        bool moeRunning = moeProc || moeOpen;
+        bool moeRunning = moeProc || moeServiceOpen;
         bool moeStarting = moeProc && !moeOpen;
         string moeShort = moeStarting ? "启动中…" : moeRunning ? "运行中" : "未运行";
         MoeStatusText.Text = moeShort;
@@ -2767,8 +2770,26 @@ public partial class MainWindow : Window
         SetDot(MoeStatusDot, moeRunning, moeStarting);
         MoeStartButton.IsEnabled = !(moeRunning || moeStarting);
         MoeStopButton.IsEnabled = moeRunning || moeStarting;
+        MoeStartButton.Content = moeStarting ? "启动中…" : moeRunning ? "正在运行" : "启动混合专家";
 
         UpdateTrayStatus(modelRunning, modelStarting, gwRunning, gwStarting, moeRunning, moeStarting);
+    }
+
+    private static async Task<bool> IsMoeServiceAsync(int port)
+    {
+        try
+        {
+            using var response = await Http.GetAsync($"http://127.0.0.1:{port}/health");
+            if (!response.IsSuccessStatusCode)
+                return false;
+            string text = await response.Content.ReadAsStringAsync();
+            var json = JsonNode.Parse(text) as JsonObject;
+            return string.Equals(GetNodeString(json, "service"), "strata", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     // ---------- Information page ----------
