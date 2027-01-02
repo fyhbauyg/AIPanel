@@ -3938,6 +3938,11 @@ public partial class MainWindow : Window
         _ = ShowCurrentRunningModelInfoAsync();
     }
 
+    public void ShowFromSecondInstance()
+    {
+        ShowFromTray();
+    }
+
     private async Task ShowCurrentRunningModelInfoAsync()
     {
         bool denseRunning = IsProcessAlive(_modelProcess) || IsProcessAlive(_proxyProcess) ||
